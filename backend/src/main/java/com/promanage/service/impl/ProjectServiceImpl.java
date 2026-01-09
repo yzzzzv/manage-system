@@ -1,0 +1,284 @@
+package com.promanage.service.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import cn.hutool.core.bean.BeanUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.promanage.common.PageQuery;
+import com.promanage.common.PageResult;
+import com.promanage.dto.ProjectMemberVO;
+import com.promanage.dto.ProjectVO;
+import com.promanage.entity.Project;
+import com.promanage.entity.ProjectMember;
+import com.promanage.entity.SysUser;
+import com.promanage.entity.Task;
+import com.promanage.exception.BusinessException;
+import com.promanage.mapper.ProjectMapper;
+import com.promanage.mapper.ProjectMemberMapper;
+import com.promanage.mapper.SysUserMapper;
+import com.promanage.mapper.TaskMapper;
+import com.promanage.service.ProjectService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * 项目Service实现
+ */
+@Service
+@RequiredArgsConstructor
+public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> implements ProjectService {
+
+    private final ProjectMemberMapper memberMapper;
+    private final SysUserMapper userMapper;
+    private final TaskMapper taskMapper;
+
+    private static final Map<Integer, String> STATUS_MAP = Map.of(
+            0, "未开始", 1, "进行中", 2, "已完成", 3, "已归档"
+    );
+
+    private static final Map<Integer, String> PRIORITY_MAP = Map.of(
+            1, "低", 2, "中", 3, "高"
+    );
+
+    private static final Map<String, String> ROLE_MAP = Map.of(
+            "owner", "负责人", "admin", "管理员", "member", "成员"
+    );
+
+    @Override
+    public PageResult<ProjectVO> pageList(PageQuery query, String name, Integer status, Integer year, Integer month) {
+        Page<Project> page = new Page<>(query.getCurrent(), query.getSize());
+        
+        LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
+        wrapper.like(StringUtils.hasText(name), Project::getName, name);
+        wrapper.eq(status != null, Project::getStatus, status);
+        
+        // 按月份筛选
+        if (year != null && month != null) {
+            YearMonth ym = YearMonth.of(year, month);
+            LocalDate startDate = ym.atDay(1);
+            LocalDate endDate = ym.atEndOfMonth();
+            wrapper.ge(Project::getCreateTime, startDate.atStartOfDay());
+            wrapper.le(Project::getCreateTime, endDate.atTime(23, 59, 59));
+        }
+        
+        wrapper.orderByDesc(Project::getCreateTime);
+        
+        Page<Project> result = this.page(page, wrapper);
+        
+        List<ProjectVO> voList = result.getRecords().stream()
+                .map(this::convertToVO)
+                .collect(Collectors.toList());
+        
+        return PageResult.of(result.getCurrent(), result.getSize(), result.getTotal(), voList);
+    }
+
+    @Override
+    public ProjectVO getDetail(Long id) {
+        Project project = this.getById(id);
+        if (project == null) {
+            throw new BusinessException("项目不存在");
+        }
+        return convertToVO(project);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void createProject(Project project) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        project.setOwnerId(userId);
+        project.setProgress(0);
+        this.save(project);
+        
+        // 添加创建者为项目成员
+        ProjectMember member = new ProjectMember();
+        member.setProjectId(project.getId());
+        member.setUserId(userId);
+        member.setRole("owner");
+        member.setJoinTime(LocalDateTime.now());
+        memberMapper.insert(member);
+    }
+
+    @Override
+    public void updateProject(Project project) {
+        Project exist = this.getById(project.getId());
+        if (exist == null) {
+            throw new BusinessException("项目不存在");
+        }
+        this.updateById(project);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteProject(Long id) {
+        Project exist = this.getById(id);
+        if (exist == null) {
+            throw new BusinessException("项目不存在");
+        }
+        
+        // 删除项目
+        this.removeById(id);
+        
+        // 删除项目成员
+        memberMapper.delete(new LambdaQueryWrapper<ProjectMember>()
+                .eq(ProjectMember::getProjectId, id));
+        
+        // 删除项目任务
+        taskMapper.delete(new LambdaQueryWrapper<Task>()
+                .eq(Task::getProjectId, id));
+    }
+
+    @Override
+    public List<ProjectVO> getMyProjects() {
+        Long userId = StpUtil.getLoginIdAsLong();
+        
+        // 查询用户参与的项目ID
+        List<ProjectMember> members = memberMapper.selectList(
+                new LambdaQueryWrapper<ProjectMember>()
+                        .eq(ProjectMember::getUserId, userId));
+        
+        if (members.isEmpty()) {
+            return new ArrayList<>();
+        }
+        
+        List<Long> projectIds = members.stream()
+                .map(ProjectMember::getProjectId)
+                .collect(Collectors.toList());
+        
+        List<Project> projects = this.lambdaQuery()
+                .in(Project::getId, projectIds)
+                .orderByDesc(Project::getCreateTime)
+                .list();
+        
+        return projects.stream()
+                .map(this::convertToVO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void addMember(Long projectId, Long userId, String role) {
+        // 检查项目是否存在
+        Project project = this.getById(projectId);
+        if (project == null) {
+            throw new BusinessException("项目不存在");
+        }
+        
+        // 检查用户是否存在
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        
+        // 检查是否已经是成员
+        long count = memberMapper.selectCount(
+                new LambdaQueryWrapper<ProjectMember>()
+                        .eq(ProjectMember::getProjectId, projectId)
+                        .eq(ProjectMember::getUserId, userId));
+        
+        if (count > 0) {
+            throw new BusinessException("该用户已是项目成员");
+        }
+        
+        ProjectMember member = new ProjectMember();
+        member.setProjectId(projectId);
+        member.setUserId(userId);
+        member.setRole(role != null ? role : "member");
+        member.setJoinTime(LocalDateTime.now());
+        memberMapper.insert(member);
+    }
+
+    @Override
+    public void removeMember(Long projectId, Long userId) {
+        // 不能移除负责人
+        Project project = this.getById(projectId);
+        if (project != null && project.getOwnerId().equals(userId)) {
+            throw new BusinessException("不能移除项目负责人");
+        }
+        
+        memberMapper.delete(new LambdaQueryWrapper<ProjectMember>()
+                .eq(ProjectMember::getProjectId, projectId)
+                .eq(ProjectMember::getUserId, userId));
+    }
+
+    @Override
+    public List<ProjectMemberVO> getMembers(Long projectId) {
+        List<ProjectMember> members = memberMapper.selectList(
+                new LambdaQueryWrapper<ProjectMember>()
+                        .eq(ProjectMember::getProjectId, projectId));
+        
+        if (members.isEmpty()) {
+            return new ArrayList<>();
+        }
+        
+        List<Long> userIds = members.stream()
+                .map(ProjectMember::getUserId)
+                .collect(Collectors.toList());
+        
+        Map<Long, SysUser> userMap = userMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(SysUser::getId, u -> u));
+        
+        return members.stream().map(m -> {
+            ProjectMemberVO vo = new ProjectMemberVO();
+            vo.setId(m.getId());
+            vo.setUserId(m.getUserId());
+            vo.setRole(m.getRole());
+            vo.setRoleName(ROLE_MAP.getOrDefault(m.getRole(), "成员"));
+            vo.setJoinTime(m.getJoinTime());
+            
+            SysUser user = userMap.get(m.getUserId());
+            if (user != null) {
+                vo.setUsername(user.getUsername());
+                vo.setNickname(user.getNickname());
+                vo.setAvatar(user.getAvatar());
+            }
+            
+            return vo;
+        }).collect(Collectors.toList());
+    }
+
+    private ProjectVO convertToVO(Project project) {
+        ProjectVO vo = new ProjectVO();
+        BeanUtil.copyProperties(project, vo);
+        
+        vo.setStatusName(STATUS_MAP.getOrDefault(project.getStatus(), "未知"));
+        vo.setPriorityName(PRIORITY_MAP.getOrDefault(project.getPriority(), "中"));
+        
+        // 获取负责人名称
+        if (project.getOwnerId() != null) {
+            SysUser owner = userMapper.selectById(project.getOwnerId());
+            if (owner != null) {
+                vo.setOwnerName(owner.getNickname() != null ? owner.getNickname() : owner.getUsername());
+            }
+        }
+        
+        // 获取任务统计
+        Long taskCount = taskMapper.selectCount(
+                new LambdaQueryWrapper<Task>()
+                        .eq(Task::getProjectId, project.getId()));
+        vo.setTaskCount(taskCount.intValue());
+        
+        Long completedCount = taskMapper.selectCount(
+                new LambdaQueryWrapper<Task>()
+                        .eq(Task::getProjectId, project.getId())
+                        .eq(Task::getStatus, 2));
+        vo.setCompletedTaskCount(completedCount.intValue());
+        
+        // 获取成员数量
+        Long memberCount = memberMapper.selectCount(
+                new LambdaQueryWrapper<ProjectMember>()
+                        .eq(ProjectMember::getProjectId, project.getId()));
+        vo.setMemberCount(memberCount.intValue());
+        
+        return vo;
+    }
+}
