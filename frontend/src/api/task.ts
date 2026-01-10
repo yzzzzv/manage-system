@@ -39,3 +39,7 @@ export function getTaskComments(id: number) {
 export function addTaskComment(id: number, content: string) {
   return request.post(`/task/${id}/comments`, { content })
 }
+
+export function getMyBoardData() {
+  return request.get('/task/my-board')
+}

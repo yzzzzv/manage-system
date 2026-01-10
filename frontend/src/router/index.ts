@@ -44,6 +44,18 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '任务看板' }
       },
       {
+        path: 'my-board',
+        name: 'MyBoard',
+        component: () => import('@/views/myBoard/index.vue'),
+        meta: { title: '我的看板' }
+      },
+      {
+        path: 'work-hours',
+        name: 'WorkHours',
+        component: () => import('@/views/workHours/index.vue'),
+        meta: { title: '工时统计' }
+      },
+      {
         path: 'statistics',
         name: 'Statistics',
         component: () => import('@/views/statistics/index.vue'),

@@ -1,0 +1,1 @@
+import{g as t}from"./index-DTD86TjJ.js";function a(){return t.get("/statistics/dashboard")}function e(){return t.get("/statistics/project-status")}function r(){return t.get("/statistics/task-status")}function i(){return t.get("/statistics/member-tasks")}export{r as a,e as b,i as c,a as g};

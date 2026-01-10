@@ -19,3 +19,16 @@ export function getMemberTasks() {
 export function getRecentProjects() {
   return request.get('/statistics/recent-projects')
 }
+
+// 工时统计相关API
+export function getWorkHoursOverview() {
+  return request.get('/statistics/work-hours/overview')
+}
+
+export function getWorkHoursByMember() {
+  return request.get('/statistics/work-hours/by-member')
+}
+
+export function getWorkHoursByProject() {
+  return request.get('/statistics/work-hours/by-project')
+}

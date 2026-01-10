@@ -10,6 +10,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 /**
  * 用户管理控制器
  */
@@ -25,6 +27,12 @@ public class SysUserController {
     @GetMapping("/page")
     public Result<PageResult<SysUser>> page(PageQuery query, String username, Integer status) {
         return Result.success(userService.pageList(query, username, status));
+    }
+
+    @Operation(summary = "获取所有用户列表")
+    @GetMapping("/list")
+    public Result<List<SysUser>> list() {
+        return Result.success(userService.listAllUsers());
     }
 
     @Operation(summary = "获取用户详情")

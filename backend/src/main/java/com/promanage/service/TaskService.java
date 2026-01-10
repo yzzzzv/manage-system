@@ -63,4 +63,9 @@ public interface TaskService extends IService<Task> {
      * 获取任务评论
      */
     List<?> getComments(Long taskId);
+
+    /**
+     * 获取我的看板数据
+     */
+    Map<Integer, List<TaskVO>> getMyBoardData();
 }

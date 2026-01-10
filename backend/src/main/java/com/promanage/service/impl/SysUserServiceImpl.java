@@ -255,4 +255,17 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         user.setPassword(BCrypt.hashpw(request.getNewPassword()));
         this.updateById(user);
     }
+
+    @Override
+    public List<SysUser> listAllUsers() {
+        List<SysUser> users = this.lambdaQuery()
+                .eq(SysUser::getStatus, 1)
+                .orderByAsc(SysUser::getId)
+                .list();
+        
+        // 清除密码
+        users.forEach(u -> u.setPassword(null));
+        
+        return users;
+    }
 }

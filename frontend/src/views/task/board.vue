@@ -70,8 +70,16 @@
         <n-form-item label="优先级">
           <n-select v-model:value="taskForm.priority" :options="priorityOptions" />
         </n-form-item>
+        <n-form-item label="负责人">
+          <n-select v-model:value="taskForm.assigneeId" :options="userOptions" placeholder="选择负责人" clearable />
+        </n-form-item>
         <n-form-item label="截止时间">
           <n-date-picker v-model:value="taskForm.endTime" type="date" style="width: 100%;" />
+        </n-form-item>
+        <n-form-item label="预估工时">
+          <n-input-number v-model:value="taskForm.estimatedHours" :min="0" :precision="1" placeholder="请输入预估工时" style="width: 100%;">
+            <template #suffix>小时</template>
+          </n-input-number>
         </n-form-item>
       </n-form>
       <template #action>
@@ -105,6 +113,14 @@
             <span>{{ selectedTask.endTime || '未设置' }}</span>
           </div>
           <div class="detail-section">
+            <h4>预估工时</h4>
+            <span>{{ selectedTask.estimatedHours ? selectedTask.estimatedHours + '小时' : '未设置' }}</span>
+          </div>
+          <div class="detail-section">
+            <h4>实际工时</h4>
+            <span>{{ selectedTask.actualHours ? selectedTask.actualHours + '小时' : '未设置' }}</span>
+          </div>
+          <div class="detail-section">
             <h4>描述</h4>
             <p>{{ selectedTask.description || '暂无描述' }}</p>
           </div>
@@ -124,6 +140,7 @@ import { useMessage, useDialog, FormInst } from 'naive-ui'
 import { CalendarOutline } from '@vicons/ionicons5'
 import { getBoardData, createTask, updateTaskStatus, deleteTask } from '@/api/task'
 import { getProjectDetail } from '@/api/project'
+import { getUserList } from '@/api/system'
 
 const route = useRoute()
 const router = useRouter()
@@ -139,12 +156,16 @@ const selectedTask = ref<any>(null)
 const formRef = ref<FormInst | null>(null)
 const draggingTask = ref<any>(null)
 const dragOverStatus = ref<number | null>(null)
+const users = ref<any[]>([])
+const userOptions = ref<any[]>([])
 
 const taskForm = ref({
   title: '',
   description: '',
   priority: 2,
-  endTime: null as number | null
+  assigneeId: null as number | null,
+  endTime: null as number | null,
+  estimatedHours: null as number | null
 })
 
 const formRules = {
@@ -207,6 +228,16 @@ async function loadBoardData() {
   }
 }
 
+async function loadUsers() {
+  try {
+    const res = await getUserList()
+    users.value = res.data || []
+    userOptions.value = users.value.map((u: any) => ({ label: u.nickname || u.username, value: u.id }))
+  } catch (error) {
+    console.error('加载用户失败', error)
+  }
+}
+
 function handleTaskClick(task: any) {
   selectedTask.value = { ...task }
   showDetailDrawer.value = true
@@ -220,11 +251,13 @@ async function handleCreateTask() {
       title: taskForm.value.title,
       description: taskForm.value.description,
       priority: taskForm.value.priority,
-      endTime: taskForm.value.endTime ? new Date(taskForm.value.endTime).toISOString().split('T')[0] : null
+      assigneeId: taskForm.value.assigneeId,
+      endTime: taskForm.value.endTime ? new Date(taskForm.value.endTime).toISOString().split('T')[0] : null,
+      estimatedHours: taskForm.value.estimatedHours
     })
     message.success('创建成功')
     showCreateModal.value = false
-    taskForm.value = { title: '', description: '', priority: 2, endTime: null }
+    taskForm.value = { title: '', description: '', priority: 2, assigneeId: null, endTime: null, estimatedHours: null }
     loadBoardData()
   } catch (error: any) {
     if (error.message) {
@@ -310,6 +343,7 @@ async function handleDrop(event: DragEvent, targetStatus: number) {
 
 onMounted(() => {
   loadProject()
+  loadUsers()
   loadBoardData()
 })
 </script>

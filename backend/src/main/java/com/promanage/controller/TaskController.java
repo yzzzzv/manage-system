@@ -47,6 +47,12 @@ public class TaskController {
         return Result.success(taskService.getBoardData(projectId));
     }
 
+    @Operation(summary = "获取我的看板数据")
+    @GetMapping("/my-board")
+    public Result<Map<Integer, List<TaskVO>>> myBoard() {
+        return Result.success(taskService.getMyBoardData());
+    }
+
     @Operation(summary = "获取任务详情")
     @GetMapping("/{id}")
     public Result<TaskVO> getById(@PathVariable Long id) {

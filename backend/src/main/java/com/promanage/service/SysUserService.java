@@ -10,6 +10,8 @@ import com.promanage.dto.RegisterRequest;
 import com.promanage.dto.UserInfoResponse;
 import com.promanage.entity.SysUser;
 
+import java.util.List;
+
 /**
  * 用户Service
  */
@@ -59,4 +61,9 @@ public interface SysUserService extends IService<SysUser> {
      * 修改密码
      */
     void changePassword(ChangePasswordRequest request);
+
+    /**
+     * 获取所有用户列表
+     */
+    List<SysUser> listAllUsers();
 }

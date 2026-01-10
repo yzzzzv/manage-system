@@ -195,6 +195,30 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements Ta
     }
 
     @Override
+    public Map<Integer, List<TaskVO>> getMyBoardData() {
+        Long userId = StpUtil.getLoginIdAsLong();
+        
+        List<Task> tasks = this.lambdaQuery()
+                .eq(Task::getAssigneeId, userId)
+                .orderByAsc(Task::getSort)
+                .orderByDesc(Task::getCreateTime)
+                .list();
+        
+        Map<Integer, List<TaskVO>> boardData = new LinkedHashMap<>();
+        boardData.put(0, new ArrayList<>()); // 待处理
+        boardData.put(1, new ArrayList<>()); // 进行中
+        boardData.put(2, new ArrayList<>()); // 已完成
+        boardData.put(3, new ArrayList<>()); // 已延期
+        
+        for (Task task : tasks) {
+            TaskVO vo = convertToVO(task);
+            boardData.get(task.getStatus()).add(vo);
+        }
+        
+        return boardData;
+    }
+
+    @Override
     public void addComment(Long taskId, String content) {
         Task task = this.getById(taskId);
         if (task == null) {

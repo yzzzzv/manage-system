@@ -6,6 +6,7 @@ import { NaiveUiResolver } from 'unplugin-vue-components/resolvers'
 import { resolve } from 'path'
 
 export default defineConfig({
+  base: '/',
   plugins: [
     vue(),
     AutoImport({
@@ -38,5 +39,9 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api/, '')
       }
     }
+  },
+  build: {
+    outDir: '../backend/src/main/resources/static',
+    emptyOutDir: true
   }
 })

@@ -5,6 +5,10 @@ export function getUserPage(params: any) {
   return request.get('/system/user/page', { params })
 }
 
+export function getUserList() {
+  return request.get('/system/user/list')
+}
+
 export function addUser(data: any, roleId?: number) {
   return request.post('/system/user', data, { params: { roleId } })
 }

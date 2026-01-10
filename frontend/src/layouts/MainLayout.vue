@@ -88,7 +88,9 @@ import {
   LogOutOutline,
   WalletOutline,
   RocketOutline,
-  KeyOutline
+  KeyOutline,
+  GridOutline,
+  TimeOutline
 } from '@vicons/ionicons5'
 import { useUserStore } from '@/stores/user'
 
@@ -122,6 +124,16 @@ const menuOptions = [
     label: '任务管理',
     key: 'task',
     icon: renderIcon(ListOutline)
+  },
+  {
+    label: '我的看板',
+    key: 'my-board',
+    icon: renderIcon(GridOutline)
+  },
+  {
+    label: '工时统计',
+    key: 'work-hours',
+    icon: renderIcon(TimeOutline)
   },
   {
     label: '数据统计',
@@ -169,6 +181,8 @@ const activeKey = computed(() => {
   if (path.startsWith('/system/menu')) return 'system-menu'
   if (path.startsWith('/project')) return 'project'
   if (path.startsWith('/task')) return 'task'
+  if (path.startsWith('/my-board')) return 'my-board'
+  if (path.startsWith('/work-hours')) return 'work-hours'
   if (path.startsWith('/statistics')) return 'statistics'
   if (path.startsWith('/finance')) return 'finance'
   return 'dashboard'
@@ -187,6 +201,8 @@ function handleMenuSelect(key: string) {
     'dashboard': '/dashboard',
     'project': '/project',
     'task': '/task',
+    'my-board': '/my-board',
+    'work-hours': '/work-hours',
     'statistics': '/statistics',
     'finance': '/finance',
     'system-user': '/system/user',

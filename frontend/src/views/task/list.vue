@@ -41,8 +41,21 @@
         <n-form-item label="优先级">
           <n-select v-model:value="taskForm.priority" :options="priorityOptions" />
         </n-form-item>
+        <n-form-item label="负责人">
+          <n-select v-model:value="taskForm.assigneeId" :options="userOptions" placeholder="选择负责人" clearable />
+        </n-form-item>
         <n-form-item label="截止时间">
           <n-date-picker v-model:value="taskForm.endTime" type="date" style="width: 100%;" />
+        </n-form-item>
+        <n-form-item label="预估工时">
+          <n-input-number v-model:value="taskForm.estimatedHours" :min="0" :precision="1" placeholder="请输入预估工时" style="width: 100%;">
+            <template #suffix>小时</template>
+          </n-input-number>
+        </n-form-item>
+        <n-form-item label="实际工时">
+          <n-input-number v-model:value="taskForm.actualHours" :min="0" :precision="1" placeholder="请输入实际工时" style="width: 100%;">
+            <template #suffix>小时</template>
+          </n-input-number>
         </n-form-item>
       </n-form>
       <template #action>
@@ -59,6 +72,7 @@ import { NButton, NTag, NSpace, useMessage, useDialog, FormInst } from 'naive-ui
 import { AddOutline } from '@vicons/ionicons5'
 import { getTaskPage, createTask, updateTask, deleteTask, updateTaskStatus } from '@/api/task'
 import { getMyProjects } from '@/api/project'
+import { getUserList } from '@/api/system'
 
 const message = useMessage()
 const dialog = useDialog()
@@ -66,6 +80,7 @@ const dialog = useDialog()
 const loading = ref(false)
 const tasks = ref<any[]>([])
 const projects = ref<any[]>([])
+const users = ref<any[]>([])
 const searchProjectId = ref<number | null>(null)
 const searchStatus = ref<number | null>(null)
 const showCreateModal = ref(false)
@@ -84,7 +99,10 @@ const taskForm = ref({
   title: '',
   description: '',
   priority: 2,
-  endTime: null as number | null
+  assigneeId: null as number | null,
+  endTime: null as number | null,
+  estimatedHours: null as number | null,
+  actualHours: null as number | null
 })
 
 const formRules = {
@@ -106,6 +124,7 @@ const priorityOptions = [
 ]
 
 const projectOptions = ref<any[]>([])
+const userOptions = ref<any[]>([])
 
 const columns = [
   { title: '任务标题', key: 'title', width: 200 },
@@ -140,6 +159,8 @@ const columns = [
     }
   },
   { title: '负责人', key: 'assigneeName', width: 100 },
+  { title: '预估工时', key: 'estimatedHours', width: 100, render(row: any) { return row.estimatedHours ? `${row.estimatedHours}h` : '-' } },
+  { title: '实际工时', key: 'actualHours', width: 100, render(row: any) { return row.actualHours ? `${row.actualHours}h` : '-' } },
   { title: '截止时间', key: 'endTime', width: 120 },
   {
     title: '操作',
@@ -162,6 +183,16 @@ async function loadProjects() {
     projectOptions.value = projects.value.map((p: any) => ({ label: p.name, value: p.id }))
   } catch (error) {
     console.error('加载项目失败', error)
+  }
+}
+
+async function loadUsers() {
+  try {
+    const res = await getUserList()
+    users.value = res.data || []
+    userOptions.value = users.value.map((u: any) => ({ label: u.nickname || u.username, value: u.id }))
+  } catch (error) {
+    console.error('加载用户失败', error)
   }
 }
 
@@ -195,7 +226,10 @@ function handleEdit(row: any) {
     title: row.title,
     description: row.description,
     priority: row.priority,
-    endTime: row.endTime ? new Date(row.endTime).getTime() : null
+    assigneeId: row.assigneeId,
+    endTime: row.endTime ? new Date(row.endTime).getTime() : null,
+    estimatedHours: row.estimatedHours,
+    actualHours: row.actualHours
   }
   showCreateModal.value = true
 }
@@ -235,7 +269,9 @@ async function handleSubmit() {
     
     const data = {
       ...taskForm.value,
-      endTime: taskForm.value.endTime ? new Date(taskForm.value.endTime).toISOString().split('T')[0] : null
+      endTime: taskForm.value.endTime ? new Date(taskForm.value.endTime).toISOString().split('T')[0] : null,
+      estimatedHours: taskForm.value.estimatedHours,
+      actualHours: taskForm.value.actualHours
     }
     
     if (editingTask.value) {
@@ -248,7 +284,7 @@ async function handleSubmit() {
     
     showCreateModal.value = false
     editingTask.value = null
-    taskForm.value = { projectId: null, title: '', description: '', priority: 2, endTime: null }
+    taskForm.value = { projectId: null, title: '', description: '', priority: 2, assigneeId: null, endTime: null, estimatedHours: null, actualHours: null }
     loadTasks()
   } catch (error: any) {
     if (error.message) {
@@ -261,6 +297,7 @@ async function handleSubmit() {
 
 onMounted(() => {
   loadProjects()
+  loadUsers()
   loadTasks()
 })
 </script>

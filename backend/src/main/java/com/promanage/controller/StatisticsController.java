@@ -314,4 +314,128 @@ public class StatisticsController {
         
         return Result.success(result);
     }
+
+    @Operation(summary = "获取工时统计概览")
+    @GetMapping("/work-hours/overview")
+    public Result<Map<String, Object>> workHoursOverview() {
+        Map<String, Object> data = new HashMap<>();
+        
+        // 查询所有任务
+        List<Task> tasks = taskMapper.selectList(null);
+        
+        // 总预估工时
+        BigDecimal totalEstimated = tasks.stream()
+                .map(t -> t.getEstimatedHours() != null ? t.getEstimatedHours() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        // 总实际工时
+        BigDecimal totalActual = tasks.stream()
+                .map(t -> t.getActualHours() != null ? t.getActualHours() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        // 已完成任务工时
+        BigDecimal completedEstimated = tasks.stream()
+                .filter(t -> t.getStatus() != null && t.getStatus() == 2)
+                .map(t -> t.getEstimatedHours() != null ? t.getEstimatedHours() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        BigDecimal completedActual = tasks.stream()
+                .filter(t -> t.getStatus() != null && t.getStatus() == 2)
+                .map(t -> t.getActualHours() != null ? t.getActualHours() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        
+        // 任务数量
+        long taskCount = tasks.size();
+        long completedCount = tasks.stream().filter(t -> t.getStatus() != null && t.getStatus() == 2).count();
+        
+        data.put("totalEstimatedHours", totalEstimated);
+        data.put("totalActualHours", totalActual);
+        data.put("completedEstimatedHours", completedEstimated);
+        data.put("completedActualHours", completedActual);
+        data.put("taskCount", taskCount);
+        data.put("completedTaskCount", completedCount);
+        
+        // 计算工时偏差（实际 - 预估）
+        data.put("hoursDifference", totalActual.subtract(totalEstimated));
+        
+        return Result.success(data);
+    }
+
+    @Operation(summary = "按成员统计工时")
+    @GetMapping("/work-hours/by-member")
+    public Result<List<Map<String, Object>>> workHoursByMember() {
+        List<SysUser> users = userMapper.selectList(
+                new LambdaQueryWrapper<SysUser>()
+                        .eq(SysUser::getStatus, 1));
+        
+        List<Map<String, Object>> result = new ArrayList<>();
+        
+        for (SysUser user : users) {
+            List<Task> userTasks = taskMapper.selectList(
+                    new LambdaQueryWrapper<Task>()
+                            .eq(Task::getAssigneeId, user.getId()));
+            
+            if (userTasks.isEmpty()) {
+                continue;
+            }
+            
+            BigDecimal estimatedHours = userTasks.stream()
+                    .map(t -> t.getEstimatedHours() != null ? t.getEstimatedHours() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            
+            BigDecimal actualHours = userTasks.stream()
+                    .map(t -> t.getActualHours() != null ? t.getActualHours() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            
+            Map<String, Object> item = new HashMap<>();
+            item.put("userId", user.getId());
+            item.put("name", user.getNickname() != null ? user.getNickname() : user.getUsername());
+            item.put("taskCount", userTasks.size());
+            item.put("estimatedHours", estimatedHours);
+            item.put("actualHours", actualHours);
+            item.put("difference", actualHours.subtract(estimatedHours));
+            result.add(item);
+        }
+        
+        return Result.success(result);
+    }
+
+    @Operation(summary = "按项目统计工时")
+    @GetMapping("/work-hours/by-project")
+    public Result<List<Map<String, Object>>> workHoursByProject() {
+        List<Project> projects = projectMapper.selectList(null);
+        
+        List<Map<String, Object>> result = new ArrayList<>();
+        
+        for (Project project : projects) {
+            List<Task> projectTasks = taskMapper.selectList(
+                    new LambdaQueryWrapper<Task>()
+                            .eq(Task::getProjectId, project.getId()));
+            
+            BigDecimal estimatedHours = projectTasks.stream()
+                    .map(t -> t.getEstimatedHours() != null ? t.getEstimatedHours() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            
+            BigDecimal actualHours = projectTasks.stream()
+                    .map(t -> t.getActualHours() != null ? t.getActualHours() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            
+            long completedCount = projectTasks.stream()
+                    .filter(t -> t.getStatus() != null && t.getStatus() == 2)
+                    .count();
+            
+            Map<String, Object> item = new HashMap<>();
+            item.put("projectId", project.getId());
+            item.put("projectName", project.getName());
+            item.put("status", project.getStatus());
+            item.put("taskCount", projectTasks.size());
+            item.put("completedCount", completedCount);
+            item.put("estimatedHours", estimatedHours);
+            item.put("actualHours", actualHours);
+            item.put("difference", actualHours.subtract(estimatedHours));
+            result.add(item);
+        }
+        
+        return Result.success(result);
+    }
 }

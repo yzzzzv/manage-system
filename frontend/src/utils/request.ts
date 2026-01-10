@@ -3,7 +3,7 @@ import { useUserStore } from '@/stores/user'
 import router from '@/router'
 
 const request: AxiosInstance = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.DEV ? '/api' : '',
   timeout: 30000
 })
 
