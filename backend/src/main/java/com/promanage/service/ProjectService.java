@@ -5,6 +5,7 @@ import com.promanage.common.PageQuery;
 import com.promanage.common.PageResult;
 import com.promanage.dto.ProjectVO;
 import com.promanage.entity.Project;
+import com.promanage.entity.ProjectMember;
 
 import java.util.List;
 
@@ -57,4 +58,9 @@ public interface ProjectService extends IService<Project> {
      * 获取项目成员列表
      */
     List<?> getMembers(Long projectId);
+
+    /**
+     * 更新项目成员信息
+     */
+    void updateMember(Long projectId, Long userId, ProjectMember member);
 }

@@ -1,5 +1,6 @@
 <template>
   <div class="dashboard">
+
     <n-grid :cols="4" :x-gap="16" :y-gap="16">
       <n-gi>
         <n-card class="stat-card">
@@ -55,6 +56,63 @@
       </n-gi>
     </n-grid>
 
+    <!-- 非管理员收益统计卡片 -->
+    <n-grid v-if="!isAdmin" :cols="4" :x-gap="16" :y-gap="16" class="mb-16">
+      <n-gi>
+        <n-card class="stat-card income-card">
+          <div class="stat-content">
+            <div class="stat-info">
+              <span class="stat-label">总收益</span>
+              <span class="stat-value income-value">¥{{ dashboardData.totalIncome ? Number(dashboardData.totalIncome).toLocaleString() : '0.00' }}</span>
+            </div>
+            <div class="stat-icon" style="background: #ef4444;">
+              <n-icon size="24"><WalletOutline /></n-icon>
+            </div>
+          </div>
+        </n-card>
+      </n-gi>
+      <n-gi>
+        <n-card class="stat-card income-card">
+          <div class="stat-content">
+            <div class="stat-info">
+              <span class="stat-label">已结算</span>
+              <span class="stat-value income-value">¥{{ dashboardData.settledIncome ? Number(dashboardData.settledIncome).toLocaleString() : '0.00' }}</span>
+            </div>
+            <div class="stat-icon" style="background: #10b981;">
+              <n-icon size="24"><CheckmarkCircleOutline /></n-icon>
+            </div>
+          </div>
+        </n-card>
+      </n-gi>
+      <n-gi>
+        <n-card class="stat-card income-card">
+          <div class="stat-content">
+            <div class="stat-info">
+              <span class="stat-label">待结算</span>
+              <span class="stat-value income-value">¥{{ dashboardData.pendingIncome ? Number(dashboardData.pendingIncome).toLocaleString() : '0.00' }}</span>
+            </div>
+            <div class="stat-icon" style="background: #f59e0b;">
+              <n-icon size="24"><TimeOutline /></n-icon>
+            </div>
+          </div>
+        </n-card>
+      </n-gi>
+      <n-gi>
+        <n-card class="stat-card income-card">
+          <div class="stat-content">
+            <div class="stat-info">
+              <span class="stat-label">本月收益</span>
+              <span class="stat-value income-value">¥{{ dashboardData.monthIncome ? Number(dashboardData.monthIncome).toLocaleString() : '0.00' }}</span>
+            </div>
+            <div class="stat-icon" style="background: #8b5cf6;">
+              <n-icon size="24"><CalendarOutline /></n-icon>
+            </div>
+          </div>
+        </n-card>
+      </n-gi>
+    </n-grid>
+
+
     <n-grid :cols="2" :x-gap="16" :y-gap="16" class="mt-16">
       <n-gi>
         <n-card title="任务状态分布">
@@ -80,22 +138,30 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, h } from 'vue'
+import { ref, onMounted, h, computed } from 'vue'
 import { NTag } from 'naive-ui'
 import {
   FolderOutline,
   TimeOutline,
   ListOutline,
-  AlertCircleOutline
+  AlertCircleOutline,
+  WalletOutline,
+  CheckmarkCircleOutline,
+  CalendarOutline
 } from '@vicons/ionicons5'
 import * as echarts from 'echarts'
 import { getDashboardData, getTaskStatus, getProjectStatus } from '@/api/statistics'
 import { getMyTasks } from '@/api/task'
+import { useUserStore } from '@/stores/user'
 
+const userStore = useUserStore()
 const dashboardData = ref<any>({})
 const myTasks = ref<any[]>([])
 const taskChartRef = ref<HTMLElement | null>(null)
 const projectChartRef = ref<HTMLElement | null>(null)
+
+// 判断是否为管理员
+const isAdmin = computed(() => userStore.hasRole('admin'))
 
 const taskColumns = [
   { title: '任务名称', key: 'title' },
@@ -240,6 +306,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex: 1;
 }
 
 .stat-label {
@@ -265,5 +332,16 @@ onMounted(() => {
 
 .mt-16 {
   margin-top: 16px;
+}
+
+.mb-16 {
+  margin-top: 16px;
+}
+
+
+
+.income-value {
+  color: #333 !important;
+  font-weight: 700 !important;
 }
 </style>

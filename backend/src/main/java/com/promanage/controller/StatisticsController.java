@@ -88,10 +88,41 @@ public class StatisticsController {
                                 .in(Project::getId, projectIds)
                                 .eq(Project::getStatus, 2));
                 data.put("projectCompleted", completedCount);
+                
+                // 计算总收益（只算已结算/已打款的提成金额总和）
+                BigDecimal totalIncome = members.stream()
+                        .filter(m -> m.getPaymentStatus() != null && m.getPaymentStatus() == 1)
+                        .map(m -> m.getCommissionAmount() != null ? m.getCommissionAmount() : BigDecimal.ZERO)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                data.put("totalIncome", totalIncome);
+                
+                // 计算已结算金额（已打款的提成金额总和）
+                data.put("settledIncome", totalIncome);
+                
+                // 计算待结算金额（未打款的提成金额总和）
+                BigDecimal pendingIncome = members.stream()
+                        .filter(m -> m.getPaymentStatus() == null || m.getPaymentStatus() == 0)
+                        .map(m -> m.getCommissionAmount() != null ? m.getCommissionAmount() : BigDecimal.ZERO)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                data.put("pendingIncome", pendingIncome);
+                
+                // 计算本月收益（本月打款的提成金额总和）
+                LocalDate now = LocalDate.now();
+                LocalDate monthStart = now.withDayOfMonth(1);
+                BigDecimal monthIncome = members.stream()
+                        .filter(m -> m.getPaymentStatus() != null && m.getPaymentStatus() == 1)
+                        .filter(m -> m.getPaymentTime() != null && !m.getPaymentTime().toLocalDate().isBefore(monthStart))
+                        .map(m -> m.getCommissionAmount() != null ? m.getCommissionAmount() : BigDecimal.ZERO)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                data.put("monthIncome", monthIncome);
             } else {
                 data.put("projectCount", 0);
                 data.put("projectInProgress", 0);
                 data.put("projectCompleted", 0);
+                data.put("totalIncome", BigDecimal.ZERO);
+                data.put("settledIncome", BigDecimal.ZERO);
+                data.put("pendingIncome", BigDecimal.ZERO);
+                data.put("monthIncome", BigDecimal.ZERO);
             }
         }
         
