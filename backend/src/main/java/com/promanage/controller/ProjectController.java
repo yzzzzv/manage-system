@@ -5,6 +5,9 @@ import com.promanage.common.PageResult;
 import com.promanage.common.Result;
 import com.promanage.dto.ProjectVO;
 import com.promanage.entity.Project;
+import com.promanage.entity.ProjectMember;
+import com.promanage.entity.ProjectMemberCommission;
+import com.promanage.service.ProjectMemberCommissionService;
 import com.promanage.service.ProjectService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,6 +26,7 @@ import java.util.List;
 public class ProjectController {
 
     private final ProjectService projectService;
+    private final ProjectMemberCommissionService commissionService;
 
     @Operation(summary = "分页查询项目")
     @GetMapping("/page")
@@ -88,6 +92,42 @@ public class ProjectController {
     @DeleteMapping("/{id}/members/{userId}")
     public Result<Void> removeMember(@PathVariable Long id, @PathVariable Long userId) {
         projectService.removeMember(id, userId);
+        return Result.success();
+    }
+
+    @Operation(summary = "更新项目成员信息")
+    @PutMapping("/{id}/members/{userId}")
+    public Result<Void> updateMember(
+            @PathVariable Long id,
+            @PathVariable Long userId,
+            @RequestBody ProjectMember member) {
+        projectService.updateMember(id, userId, member);
+        return Result.success();
+    }
+
+    @Operation(summary = "分页查询项目成员提成")
+    @GetMapping("/commission/page")
+    public Result<PageResult<ProjectMemberCommission>> commissionPage(
+            PageQuery query,
+            @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) Integer paymentStatus) {
+        return Result.success(commissionService.pageList(query, projectId, paymentStatus));
+    }
+
+    @Operation(summary = "创建项目成员提成记录")
+    @PostMapping("/commission")
+    public Result<Void> createCommission(@RequestBody ProjectMemberCommission commission) {
+        commissionService.createCommission(commission);
+        return Result.success();
+    }
+
+    @Operation(summary = "更新打款状态")
+    @PutMapping("/commission/{id}/payment")
+    public Result<Void> updatePaymentStatus(
+            @PathVariable Long id,
+            @RequestParam Integer paymentStatus,
+            @RequestParam(required = false) String paymentRemark) {
+        commissionService.updatePaymentStatus(id, paymentStatus, paymentRemark);
         return Result.success();
     }
 }

@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -32,6 +33,31 @@ public class ProjectMember implements Serializable {
      * 角色：owner-负责人，admin-管理员，member-成员
      */
     private String role;
+
+    /**
+     * 提成比例(%)
+     */
+    private BigDecimal commissionRate;
+
+    /**
+     * 提成金额
+     */
+    private BigDecimal commissionAmount;
+
+    /**
+     * 打款状态：0-未打款，1-已打款
+     */
+    private Integer paymentStatus;
+
+    /**
+     * 打款时间
+     */
+    private LocalDateTime paymentTime;
+
+    /**
+     * 打款备注
+     */
+    private String paymentRemark;
 
     /**
      * 加入时间

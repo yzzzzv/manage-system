@@ -35,3 +35,19 @@ export function addProjectMember(id: number, userId: number, role?: string) {
 export function removeProjectMember(id: number, userId: number) {
   return request.delete(`/project/${id}/members/${userId}`)
 }
+
+export function updateProjectMember(id: number, userId: number, data: any) {
+  return request.put(`/project/${id}/members/${userId}`, data)
+}
+
+export function getCommissionPage(params: any) {
+  return request.get('/project/commission/page', { params })
+}
+
+export function createCommission(data: any) {
+  return request.post('/project/commission', data)
+}
+
+export function updatePaymentStatus(id: number, paymentStatus: number, paymentRemark?: string) {
+  return request.put(`/project/commission/${id}/payment`, null, { params: { paymentStatus, paymentRemark } })
+}

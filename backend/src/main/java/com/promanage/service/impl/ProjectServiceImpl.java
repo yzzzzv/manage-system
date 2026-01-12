@@ -55,6 +55,10 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
             "owner", "负责人", "admin", "管理员", "member", "成员"
     );
 
+    private static final Map<Integer, String> PAYMENT_STATUS_MAP = Map.of(
+            0, "未打款", 1, "已打款"
+    );
+
     @Override
     public PageResult<ProjectVO> pageList(PageQuery query, String name, Integer status, Integer year, Integer month) {
         Page<Project> page = new Page<>(query.getCurrent(), query.getSize());
@@ -259,6 +263,14 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
             vo.setRoleName(ROLE_MAP.getOrDefault(m.getRole(), "成员"));
             vo.setJoinTime(m.getJoinTime());
             
+            // 设置提成信息
+            vo.setCommissionRate(m.getCommissionRate());
+            vo.setCommissionAmount(m.getCommissionAmount());
+            vo.setPaymentStatus(m.getPaymentStatus());
+            vo.setPaymentStatusName(PAYMENT_STATUS_MAP.getOrDefault(m.getPaymentStatus(), "未打款"));
+            vo.setPaymentTime(m.getPaymentTime());
+            vo.setPaymentRemark(m.getPaymentRemark());
+            
             SysUser user = userMap.get(m.getUserId());
             if (user != null) {
                 vo.setUsername(user.getUsername());
@@ -268,6 +280,38 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
             
             return vo;
         }).collect(Collectors.toList());
+    }
+
+    @Override
+    public void updateMember(Long projectId, Long userId, ProjectMember member) {
+        // 查找项目成员
+        ProjectMember existMember = memberMapper.selectOne(
+                new LambdaQueryWrapper<ProjectMember>()
+                        .eq(ProjectMember::getProjectId, projectId)
+                        .eq(ProjectMember::getUserId, userId));
+        
+        if (existMember == null) {
+            throw new BusinessException("项目成员不存在");
+        }
+        
+        // 更新提成信息
+        if (member.getCommissionRate() != null) {
+            existMember.setCommissionRate(member.getCommissionRate());
+        }
+        if (member.getCommissionAmount() != null) {
+            existMember.setCommissionAmount(member.getCommissionAmount());
+        }
+        if (member.getPaymentStatus() != null) {
+            existMember.setPaymentStatus(member.getPaymentStatus());
+            if (member.getPaymentStatus() == 1) {
+                existMember.setPaymentTime(LocalDateTime.now());
+            }
+        }
+        if (member.getPaymentRemark() != null) {
+            existMember.setPaymentRemark(member.getPaymentRemark());
+        }
+        
+        memberMapper.updateById(existMember);
     }
 
     private ProjectVO convertToVO(Project project) {
