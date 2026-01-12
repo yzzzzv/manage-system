@@ -45,34 +45,54 @@ public class StatisticsController {
         Long userId = StpUtil.getLoginIdAsLong();
         Map<String, Object> data = new HashMap<>();
         
-        // 获取用户参与的项目ID
-        List<ProjectMember> members = memberMapper.selectList(
-                new LambdaQueryWrapper<ProjectMember>()
-                        .eq(ProjectMember::getUserId, userId));
+        // 判断是否为管理员
+        List<String> roles = StpUtil.getRoleList();
+        boolean isAdmin = roles.contains("admin");
         
-        List<Long> projectIds = members.stream()
-                .map(ProjectMember::getProjectId)
-                .collect(Collectors.toList());
-        
-        // 项目统计
-        if (!projectIds.isEmpty()) {
-            data.put("projectCount", projectMapper.selectCount(
-                    new LambdaQueryWrapper<Project>()
-                            .in(Project::getId, projectIds)));
+        if (isAdmin) {
+            // 管理员查看所有项目统计
+            data.put("projectCount", projectMapper.selectCount(null));
             
             data.put("projectInProgress", projectMapper.selectCount(
                     new LambdaQueryWrapper<Project>()
-                            .in(Project::getId, projectIds)
                             .eq(Project::getStatus, 1)));
             
             data.put("projectCompleted", projectMapper.selectCount(
                     new LambdaQueryWrapper<Project>()
-                            .in(Project::getId, projectIds)
                             .eq(Project::getStatus, 2)));
         } else {
-            data.put("projectCount", 0);
-            data.put("projectInProgress", 0);
-            data.put("projectCompleted", 0);
+            // 非管理员根据项目成员统计项目
+            List<ProjectMember> members = memberMapper.selectList(
+                    new LambdaQueryWrapper<ProjectMember>()
+                            .eq(ProjectMember::getUserId, userId));
+            
+            // 获取用户参与的项目ID
+            List<Long> projectIds = members.stream()
+                    .map(ProjectMember::getProjectId)
+                    .distinct()
+                    .collect(Collectors.toList());
+            
+            if (!projectIds.isEmpty()) {
+                data.put("projectCount", projectIds.size());
+                
+                // 统计进行中的项目数量
+                long inProgressCount = projectMapper.selectCount(
+                        new LambdaQueryWrapper<Project>()
+                                .in(Project::getId, projectIds)
+                                .eq(Project::getStatus, 1));
+                data.put("projectInProgress", inProgressCount);
+                
+                // 统计已完成的项目数量
+                long completedCount = projectMapper.selectCount(
+                        new LambdaQueryWrapper<Project>()
+                                .in(Project::getId, projectIds)
+                                .eq(Project::getStatus, 2));
+                data.put("projectCompleted", completedCount);
+            } else {
+                data.put("projectCount", 0);
+                data.put("projectInProgress", 0);
+                data.put("projectCompleted", 0);
+            }
         }
         
         // 任务统计

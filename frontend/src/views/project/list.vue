@@ -4,7 +4,7 @@
       <template #header>
         <div class="card-header">
           <span>项目列表</span>
-          <n-button type="primary" @click="showCreateModal = true">
+          <n-button v-if="isAdmin" type="primary" @click="showCreateModal = true">
             <template #icon><n-icon><AddOutline /></n-icon></template>
             新建项目
           </n-button>
@@ -30,6 +30,7 @@
         :data="projects"
         :pagination="pagination"
         :loading="loading"
+        :scroll-x="1200"
         @update:page="handlePageChange"
       />
     </n-card>
@@ -52,12 +53,12 @@
         <n-form-item label="截止时间" path="endTime">
           <n-date-picker v-model:value="projectForm.endTime" type="date" style="width: 100%;" />
         </n-form-item>
-        <n-form-item label="总金额" path="totalAmount">
+        <n-form-item label="总金额" path="totalAmount" v-if="isAdmin">
           <n-input-number v-model:value="projectForm.totalAmount" placeholder="请输入总金额" :precision="2" style="width: 100%;">
             <template #prefix>￥</template>
           </n-input-number>
         </n-form-item>
-        <n-form-item label="定金" path="deposit">
+        <n-form-item label="定金" path="deposit" v-if="isAdmin">
           <n-input-number v-model:value="projectForm.deposit" placeholder="请输入定金" :precision="2" style="width: 100%;">
             <template #prefix>￥</template>
           </n-input-number>
@@ -72,15 +73,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, h, onMounted } from 'vue'
+import { ref, h, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { NButton, NTag, NProgress, NSpace, useMessage, useDialog, FormInst } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
 import { getProjectPage, createProject, updateProject, deleteProject } from '@/api/project'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
 const message = useMessage()
 const dialog = useDialog()
+const userStore = useUserStore()
+
+// 判断是否为管理员
+const isAdmin = computed(() => userStore.hasRole('admin'))
 
 const loading = ref(false)
 const projects = ref<any[]>([])
@@ -129,68 +135,101 @@ const priorityOptions = [
   { label: '高', value: 3 }
 ]
 
-const columns = [
-  { title: '项目名称', key: 'name', width: 180 },
-  {
-    title: '状态',
-    key: 'status',
-    width: 100,
-    render(row: any) {
-      const statusMap: Record<number, { text: string; type: any }> = {
-        0: { text: '未开始', type: 'default' },
-        1: { text: '进行中', type: 'warning' },
-        2: { text: '已完成', type: 'success' },
-        3: { text: '已归档', type: 'info' }
+// 动态生成列配置
+const columns = computed(() => {
+  const baseColumns: any[] = [
+    { title: '项目名称', key: 'name', width: 180 },
+    {
+      title: '状态',
+      key: 'status',
+      width: 100,
+      render(row: any) {
+        const statusMap: Record<number, { text: string; type: any }> = {
+          0: { text: '未开始', type: 'default' },
+          1: { text: '进行中', type: 'warning' },
+          2: { text: '已完成', type: 'success' },
+          3: { text: '已归档', type: 'info' }
+        }
+        const status = statusMap[row.status] || { text: '未知', type: 'default' }
+        return h(NTag, { type: status.type, size: 'small' }, () => status.text)
       }
-      const status = statusMap[row.status] || { text: '未知', type: 'default' }
-      return h(NTag, { type: status.type, size: 'small' }, () => status.text)
+    },
+    {
+      title: '进度',
+      key: 'progress',
+      width: 130,
+      render(row: any) {
+        return h(NProgress, {
+          type: 'line',
+          percentage: row.progress || 0,
+          indicatorPlacement: 'inside',
+          processing: row.status === 1
+        })
+      }
     }
-  },
-  {
-    title: '进度',
-    key: 'progress',
-    width: 130,
-    render(row: any) {
-      return h(NProgress, {
-        type: 'line',
-        percentage: row.progress || 0,
-        indicatorPlacement: 'inside',
-        processing: row.status === 1
-      })
-    }
-  },
-  {
-    title: '总金额',
-    key: 'totalAmount',
-    width: 100,
-    render(row: any) {
-      return row.totalAmount ? `￥${Number(row.totalAmount).toLocaleString()}` : '-'
-    }
-  },
-  {
-    title: '定金',
-    key: 'deposit',
-    width: 100,
-    render(row: any) {
-      return row.deposit ? `￥${Number(row.deposit).toLocaleString()}` : '-'
-    }
-  },
-  { title: '负责人', key: 'ownerName', width: 90 },
-  { title: '创建时间', key: 'createTime', width: 160 },
-  {
-    title: '操作',
-    key: 'actions',
-    width: 200,
-    render(row: any) {
-      return h(NSpace, {}, () => [
-        h(NButton, { size: 'small', onClick: () => router.push(`/project/${row.id}`) }, () => '详情'),
-        h(NButton, { size: 'small', onClick: () => router.push(`/task/board/${row.id}`) }, () => '看板'),
-        h(NButton, { size: 'small', type: 'warning', onClick: () => handleEdit(row) }, () => '编辑'),
-        h(NButton, { size: 'small', type: 'error', onClick: () => handleDelete(row) }, () => '删除')
-      ])
-    }
+  ]
+
+  // 只有管理员才能看到总金额和定金列
+  if (isAdmin.value) {
+    baseColumns.push(
+      {
+        title: '总金额',
+        key: 'totalAmount',
+        width: 100,
+        render(row: any) {
+          return row.totalAmount ? `￥${Number(row.totalAmount).toLocaleString()}` : '-'
+        }
+      },
+      {
+        title: '定金',
+        key: 'deposit',
+        width: 100,
+        render(row: any) {
+          return row.deposit ? `￥${Number(row.deposit).toLocaleString()}` : '-'
+        }
+      }
+    )
   }
-]
+
+  baseColumns.push(
+    { title: '负责人', key: 'ownerName', width: 90 },
+    { title: '创建时间', key: 'createTime', width: 160 }
+  )
+
+  // 只有管理员才显示操作列
+  if (isAdmin.value) {
+    baseColumns.push({
+      title: '操作',
+      key: 'actions',
+      width: 280,
+      fixed: 'right',
+      render(row: any) {
+        return h(NSpace, {}, () => [
+          h(NButton, { size: 'small', onClick: () => router.push(`/project/detail/${row.id}`) }, () => '详情'),
+          h(NButton, { size: 'small', onClick: () => router.push(`/task/board?projectId=${row.id}`) }, () => '任务看板'),
+          h(NButton, { size: 'small', type: 'warning', onClick: () => handleEdit(row) }, () => '编辑'),
+          h(NButton, { size: 'small', type: 'error', onClick: () => handleDelete(row) }, () => '删除')
+        ])
+      }
+    })
+  } else {
+    // 非管理员只显示详情和看板按钮
+    baseColumns.push({
+      title: '操作',
+      key: 'actions',
+      width: 150,
+      fixed: 'right',
+      render(row: any) {
+        return h(NSpace, {}, () => [
+          h(NButton, { size: 'small', onClick: () => router.push(`/project/detail/${row.id}`) }, () => '详情'),
+          h(NButton, { size: 'small', onClick: () => router.push(`/task/board?projectId=${row.id}`) }, () => '任务看板')
+        ])
+      }
+    })
+  }
+
+  return baseColumns
+})
 
 async function loadProjects() {
   try {

@@ -266,27 +266,37 @@ onMounted(() => {
 <style scoped>
 .my-board {
   min-height: calc(100vh - 112px);
-  background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ed 100%);
+  height: calc(100vh - 112px);
+  background: #f8f9fa;
   padding: 0 0 24px 0;
   margin: -24px;
   padding: 24px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .board-container {
   display: flex;
   gap: 20px;
-  margin-top: 24px;
+  margin-top: 20px;
   overflow-x: auto;
-  padding: 4px 4px 16px 4px;
+  overflow-y: hidden;
+  padding: 4px;
+  flex: 1;
+  min-height: 0;
 }
 
 .board-column {
-  flex: 0 0 300px;
+  flex: 0 0 260px;
   background: #ffffff;
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 0;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.04);
   transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 
 .board-column:hover {
@@ -297,9 +307,9 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px;
+  padding: 12px 14px;
   border-bottom: 1px solid #f0f0f0;
-  border-radius: 12px 12px 0 0;
+  border-radius: 10px 10px 0 0;
 }
 
 .header-status-0 { background: linear-gradient(135deg, #f8f9fa 0%, #f1f3f4 100%); }
@@ -314,8 +324,8 @@ onMounted(() => {
 }
 
 .status-dot {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 
@@ -326,27 +336,29 @@ onMounted(() => {
 
 .column-title {
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
   color: #333;
 }
 
 .column-content {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-height: 400px;
-  padding: 16px;
+  gap: 8px;
+  flex: 1;
+  padding: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .task-card {
   background: white;
-  border-radius: 10px;
-  padding: 14px;
+  border-radius: 8px;
+  padding: 10px;
   cursor: pointer;
   transition: all 0.2s ease;
   border: 1px solid #eee;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .task-card::before {
@@ -355,8 +367,8 @@ onMounted(() => {
   left: 0;
   top: 0;
   bottom: 0;
-  width: 4px;
-  border-radius: 10px 0 0 10px;
+  width: 3px;
+  border-radius: 8px 0 0 8px;
 }
 
 .task-card.priority-1::before { background: #10b981; }
@@ -365,7 +377,7 @@ onMounted(() => {
 
 .task-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   border-color: #d0d0d0;
 }
 
@@ -377,33 +389,32 @@ onMounted(() => {
 }
 
 .task-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: #333;
   line-height: 1.4;
   flex: 1;
+  word-break: break-word;
 }
 
 .task-project {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .task-desc {
   font-size: 12px;
   color: #888;
-  margin-bottom: 10px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  line-height: 1.5;
+  margin-bottom: 6px;
+  line-height: 1.4;
+  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .task-meta {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .task-hours {
@@ -418,9 +429,9 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 11px;
   color: #999;
-  padding-top: 8px;
+  padding-top: 4px;
   border-top: 1px dashed #f0f0f0;
 }
 
@@ -448,7 +459,7 @@ onMounted(() => {
 }
 
 .board-column.drag-over .column-content {
-  min-height: 450px;
+  flex: 1;
 }
 
 .task-card[draggable="true"] {
@@ -457,6 +468,42 @@ onMounted(() => {
 
 .task-card[draggable="true"]:active {
   cursor: grabbing;
+}
+
+/* 自定义滚动条样式 */
+.column-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.column-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.column-content::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 3px;
+}
+
+.column-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.board-container::-webkit-scrollbar {
+  height: 8px;
+}
+
+.board-container::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 4px;
+}
+
+.board-container::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 4px;
+}
+
+.board-container::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.25);
 }
 
 /* 空状态样式 */

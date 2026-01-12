@@ -59,7 +59,31 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     public PageResult<ProjectVO> pageList(PageQuery query, String name, Integer status, Integer year, Integer month) {
         Page<Project> page = new Page<>(query.getCurrent(), query.getSize());
         
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = StpUtil.getRoleList();
+        boolean isAdmin = roles.contains("admin");
+        
         LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
+        
+        // 非管理员只能查看自己作为成员的项目
+        if (!isAdmin) {
+            List<ProjectMember> members = memberMapper.selectList(
+                    new LambdaQueryWrapper<ProjectMember>()
+                            .eq(ProjectMember::getUserId, userId));
+            
+            if (members.isEmpty()) {
+                // 用户不是任何项目的成员，返回空列表
+                return PageResult.of(page.getCurrent(), page.getSize(), 0L, new ArrayList<>());
+            }
+            
+            List<Long> projectIds = members.stream()
+                    .map(ProjectMember::getProjectId)
+                    .distinct()
+                    .collect(Collectors.toList());
+            
+            wrapper.in(Project::getId, projectIds);
+        }
+        
         wrapper.like(StringUtils.hasText(name), Project::getName, name);
         wrapper.eq(status != null, Project::getStatus, status);
         

@@ -109,65 +109,62 @@ function renderIcon(icon: any) {
   return () => h(NIcon, null, { default: () => h(icon) })
 }
 
-const menuOptions = [
-  {
-    label: '仪表盘',
-    key: 'dashboard',
-    icon: renderIcon(HomeOutline)
-  },
-  {
-    label: '项目管理',
-    key: 'project',
-    icon: renderIcon(FolderOutline)
-  },
-  {
-    label: '任务管理',
-    key: 'task',
-    icon: renderIcon(ListOutline)
-  },
-  {
-    label: '我的看板',
-    key: 'my-board',
-    icon: renderIcon(GridOutline)
-  },
-  {
-    label: '工时统计',
-    key: 'work-hours',
-    icon: renderIcon(TimeOutline)
-  },
-  {
-    label: '数据统计',
-    key: 'statistics',
-    icon: renderIcon(StatsChartOutline)
-  },
-  {
-    label: '财务统计',
-    key: 'finance',
-    icon: renderIcon(WalletOutline)
-  },
-  {
-    label: '系统管理',
-    key: 'system',
-    icon: renderIcon(SettingsOutline),
-    children: [
-      {
-        label: '用户管理',
-        key: 'system-user',
-        icon: renderIcon(PersonOutline)
-      },
-      {
-        label: '角色管理',
-        key: 'system-role',
-        icon: renderIcon(PeopleOutline)
-      },
-      {
-        label: '菜单管理',
-        key: 'system-menu',
-        icon: renderIcon(MenuOutline)
-      }
-    ]
+// 图标映射
+const iconMap: Record<string, any> = {
+  'HomeOutline': HomeOutline,
+  'DashboardOutlined': HomeOutline,
+  'FolderOutline': FolderOutline,
+  'ProjectOutlined': FolderOutline,
+  'ListOutline': ListOutline,
+  'UnorderedListOutlined': ListOutline,
+  'GridOutline': GridOutline,
+  'TeamOutlined': GridOutline,
+  'TimeOutline': TimeOutline,
+  'StatsChartOutline': StatsChartOutline,
+  'BarChartOutlined': StatsChartOutline,
+  'WalletOutline': WalletOutline,
+  'SettingsOutline': SettingsOutline,
+  'PersonOutline': PersonOutline,
+  'PeopleOutline': PeopleOutline,
+  'MenuOutline': MenuOutline
+}
+
+// 动态构建菜单
+const menuOptions = computed(() => {
+  if (!userStore.userInfo?.menus) return []
+  
+  const buildMenu = (menus: any[]): any[] => {
+    return menus
+      .filter(menu => {
+        // 过滤掉需要参数的菜单项（如 /task/board, /project/detail/:id）
+        // 这些页面只能通过其他入口跳转
+        const path = menu.path || ''
+        // 过滤掉没有对应页面的菜单（如 /member，目前没有独立的成员管理页面）
+        return !path.includes(':') && path !== '/task/board' && path !== '/member'
+      })
+      .map(menu => {
+        // 生成菜单 key，保留完整路径但移除前导斜杠
+        let menuKey = menu.path?.substring(1) || `menu-${menu.id}`
+        
+        const menuItem: any = {
+          label: menu.name,
+          key: menuKey,
+          icon: renderIcon(iconMap[menu.icon] || HomeOutline)
+        }
+        
+        if (menu.children && menu.children.length > 0) {
+          const filteredChildren = buildMenu(menu.children)
+          if (filteredChildren.length > 0) {
+            menuItem.children = filteredChildren
+          }
+        }
+        
+        return menuItem
+      })
   }
-]
+  
+  return buildMenu(userStore.userInfo.menus)
+})
 
 const userOptions = [
   { label: '修改密码', key: 'password', icon: renderIcon(KeyOutline) },
@@ -176,16 +173,14 @@ const userOptions = [
 
 const activeKey = computed(() => {
   const path = route.path
-  if (path.startsWith('/system/user')) return 'system-user'
-  if (path.startsWith('/system/role')) return 'system-role'
-  if (path.startsWith('/system/menu')) return 'system-menu'
-  if (path.startsWith('/project')) return 'project'
-  if (path.startsWith('/task')) return 'task'
-  if (path.startsWith('/my-board')) return 'my-board'
-  if (path.startsWith('/work-hours')) return 'work-hours'
-  if (path.startsWith('/statistics')) return 'statistics'
-  if (path.startsWith('/finance')) return 'finance'
-  return 'dashboard'
+  
+  // 处理系统管理子菜单
+  if (path.startsWith('/system/user')) return 'system/user'
+  if (path.startsWith('/system/role')) return 'system/role'
+  if (path.startsWith('/system/menu')) return 'system/menu'
+  
+  // 其他菜单，移除前导斜杠
+  return path.substring(1) || 'dashboard'
 })
 
 const breadcrumbs = computed(() => {
@@ -197,19 +192,27 @@ const breadcrumbs = computed(() => {
 })
 
 function handleMenuSelect(key: string) {
-  const routes: Record<string, string> = {
-    'dashboard': '/dashboard',
-    'project': '/project',
-    'task': '/task',
-    'my-board': '/my-board',
-    'work-hours': '/work-hours',
-    'statistics': '/statistics',
-    'finance': '/finance',
-    'system-user': '/system/user',
-    'system-role': '/system/role',
-    'system-menu': '/system/menu'
+  // 从用户菜单中查找对应的路径
+  const findPath = (menus: any[], targetKey: string): string | null => {
+    for (const menu of menus) {
+      const menuKey = menu.path?.substring(1)
+      if (menuKey === targetKey) {
+        return menu.path
+      }
+      if (menu.children && menu.children.length > 0) {
+        const childPath = findPath(menu.children, targetKey)
+        if (childPath) return childPath
+      }
+    }
+    return null
   }
-  router.push(routes[key] || '/')
+  
+  if (userStore.userInfo?.menus) {
+    const path = findPath(userStore.userInfo.menus, key)
+    if (path) {
+      router.push(path)
+    }
+  }
 }
 
 async function handleUserSelect(key: string) {
@@ -320,6 +323,7 @@ onMounted(async () => {
 .content {
   padding: 24px;
   background: #f5f7fa;
-  overflow: auto;
+  overflow: hidden;
+  height: calc(100vh - 64px);
 }
 </style>

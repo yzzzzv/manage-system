@@ -199,16 +199,23 @@ async function handleSubmit() {
 async function handleAssignPerm(row: any) {
   currentRoleId.value = row.id
   try {
+    // 先加载菜单树（如果还没加载）
+    if (!menuTree.value.length) {
+      await loadMenuTree()
+    }
     const res = await getRolePermissions(row.id)
-    checkedMenuIds.value = res.data || []
+    // 确保转换为 number 数组
+    checkedMenuIds.value = (res.data || []).map((id: any) => Number(id))
+    console.log('已选中的菜单ID:', checkedMenuIds.value)
     showPermModal.value = true
   } catch (error) {
     console.error('加载角色权限失败', error)
   }
 }
 
-function handleMenuCheck(keys: number[]) {
-  checkedMenuIds.value = keys
+function handleMenuCheck(keys: (string | number)[]) {
+  // 确保统一转换为 number 类型
+  checkedMenuIds.value = keys.map(k => Number(k))
 }
 
 async function handleSavePerm() {
@@ -217,11 +224,14 @@ async function handleSavePerm() {
     permLoading.value = true
     const role = roles.value.find(r => r.id === currentRoleId.value)
     if (role) {
-      await updateRole(role, checkedMenuIds.value)
+      console.log('保存菜单权限 - 角色ID:', role.id)
+      console.log('保存菜单权限 - 菜单ID列表:', checkedMenuIds.value)
+      await updateRole({ id: role.id, roleName: role.roleName, roleCode: role.roleCode, description: role.description, sort: role.sort }, checkedMenuIds.value)
       message.success('权限分配成功')
       showPermModal.value = false
     }
   } catch (error: any) {
+    console.error('分配失败:', error)
     message.error(error.message || '分配失败')
   } finally {
     permLoading.value = false

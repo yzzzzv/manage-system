@@ -18,6 +18,7 @@ import com.promanage.mapper.ProjectMapper;
 import com.promanage.mapper.SysUserMapper;
 import com.promanage.mapper.TaskCommentMapper;
 import com.promanage.mapper.TaskMapper;
+import com.promanage.service.SysRoleService;
 import com.promanage.service.TaskService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements Ta
     private final ProjectMapper projectMapper;
     private final SysUserMapper userMapper;
     private final TaskCommentMapper commentMapper;
+    private final SysRoleService roleService;
 
     private static final Map<Integer, String> STATUS_MAP = Map.of(
             0, "待处理", 1, "进行中", 2, "已完成", 3, "已延期"
@@ -55,6 +57,16 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements Ta
         wrapper.eq(status != null, Task::getStatus, status);
         wrapper.eq(assigneeId != null, Task::getAssigneeId, assigneeId);
         wrapper.eq(Task::getParentId, 0L); // 只查询主任务
+        
+        // 根据角色权限过滤任务
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roleCodes = roleService.getRoleCodesByUserId(userId);
+        
+        // 如果不是管理员，只显示分配给自己的任务
+        if (!roleCodes.contains("admin")) {
+            wrapper.eq(Task::getAssigneeId, userId);
+        }
+        
         wrapper.orderByDesc(Task::getCreateTime);
         
         Page<Task> result = this.page(page, wrapper);
@@ -158,11 +170,12 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements Ta
 
     @Override
     public Map<Integer, List<TaskVO>> getBoardData(Long projectId) {
-        List<Task> tasks = this.lambdaQuery()
-                .eq(Task::getProjectId, projectId)
-                .eq(Task::getParentId, 0L)
-                .orderByAsc(Task::getSort)
-                .list();
+        LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Task::getProjectId, projectId);
+        wrapper.eq(Task::getParentId, 0L);
+        wrapper.orderByAsc(Task::getSort);
+        
+        List<Task> tasks = this.list(wrapper);
         
         Map<Integer, List<TaskVO>> boardData = new LinkedHashMap<>();
         boardData.put(0, new ArrayList<>()); // 待处理

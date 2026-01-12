@@ -31,11 +31,21 @@ export function getRoleList() {
 }
 
 export function addRole(data: any, permissionIds?: number[]) {
-  return request.post('/system/role', data, { params: { permissionIds } })
+  // 将 permissionIds 作为查询参数传递，处理数组格式
+  const params = new URLSearchParams()
+  if (permissionIds && permissionIds.length > 0) {
+    permissionIds.forEach(id => params.append('permissionIds', String(id)))
+  }
+  return request.post('/system/role', data, { params })
 }
 
 export function updateRole(data: any, permissionIds?: number[]) {
-  return request.put('/system/role', data, { params: { permissionIds } })
+  // 将 permissionIds 作为查询参数传递，处理数组格式
+  const params = new URLSearchParams()
+  if (permissionIds && permissionIds.length > 0) {
+    permissionIds.forEach(id => params.append('permissionIds', String(id)))
+  }
+  return request.put('/system/role', data, { params })
 }
 
 export function deleteRole(id: number) {

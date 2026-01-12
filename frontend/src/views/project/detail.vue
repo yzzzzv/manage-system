@@ -8,7 +8,7 @@
             <n-tag :type="getStatusType(project.status)">{{ project.statusName }}</n-tag>
           </div>
           <n-space>
-            <n-button type="primary" @click="$router.push(`/task/board/${project.id}`)">任务看板</n-button>
+            <n-button type="primary" @click="$router.push(`/task/board?projectId=${project.id}`)">任务看板</n-button>
           </n-space>
         </div>
       </template>
@@ -38,6 +38,18 @@
             <span class="value">{{ project.endTime || '-' }}</span>
           </div>
         </n-gi>
+        <n-gi v-if="isAdmin">
+          <div class="info-item">
+            <span class="label">总金额</span>
+            <span class="value">{{ project.totalAmount ? `￥${Number(project.totalAmount).toLocaleString()}` : '-' }}</span>
+          </div>
+        </n-gi>
+        <n-gi v-if="isAdmin">
+          <div class="info-item">
+            <span class="label">定金</span>
+            <span class="value">{{ project.deposit ? `￥${Number(project.deposit).toLocaleString()}` : '-' }}</span>
+          </div>
+        </n-gi>
       </n-grid>
 
       <n-divider />
@@ -59,7 +71,7 @@
     </n-card>
 
     <n-card title="项目成员" class="mt-16">
-      <n-space class="mb-16">
+      <n-space class="mb-16" v-if="isAdmin">
         <n-button type="primary" size="small" @click="showAddMemberModal = true">添加成员</n-button>
       </n-space>
       <n-data-table :columns="memberColumns" :data="members" :pagination="false" :bordered="false" />
@@ -68,8 +80,8 @@
     <!-- 添加成员弹窗 -->
     <n-modal v-model:show="showAddMemberModal" preset="dialog" title="添加成员" style="width: 400px;">
       <n-form>
-        <n-form-item label="用户ID">
-          <n-input-number v-model:value="newMemberUserId" placeholder="请输入用户ID" style="width: 100%;" />
+        <n-form-item label="用户">
+          <n-select v-model:value="newMemberUserId" :options="userOptions" placeholder="选择用户" filterable />
         </n-form-item>
         <n-form-item label="角色">
           <n-select v-model:value="newMemberRole" :options="roleOptions" />
@@ -84,18 +96,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref, h, onMounted } from 'vue'
+import { ref, h, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { NButton, NTag, useMessage, useDialog } from 'naive-ui'
 import { getProjectDetail, getProjectMembers, addProjectMember, removeProjectMember } from '@/api/project'
+import { getUserList } from '@/api/system'
+import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const message = useMessage()
 const dialog = useDialog()
+const userStore = useUserStore()
+
+// 判断是否为管理员
+const isAdmin = computed(() => userStore.hasRole('admin'))
 
 const projectId = Number(route.params.id)
 const project = ref<any>(null)
 const members = ref<any[]>([])
+const users = ref<any[]>([])
+const userOptions = ref<any[]>([])
 const showAddMemberModal = ref(false)
 const newMemberUserId = ref<number | null>(null)
 const newMemberRole = ref('member')
@@ -105,26 +125,34 @@ const roleOptions = [
   { label: '成员', value: 'member' }
 ]
 
-const memberColumns = [
-  { title: '用户名', key: 'username' },
-  { title: '昵称', key: 'nickname' },
-  {
-    title: '角色',
-    key: 'role',
-    render(row: any) {
-      return h(NTag, { size: 'small', type: row.role === 'owner' ? 'success' : 'default' }, () => row.roleName)
-    }
-  },
-  { title: '加入时间', key: 'joinTime' },
-  {
-    title: '操作',
-    key: 'actions',
-    render(row: any) {
-      if (row.role === 'owner') return null
-      return h(NButton, { size: 'small', type: 'error', onClick: () => handleRemoveMember(row) }, () => '移除')
-    }
+const memberColumns = computed(() => {
+  const columns: any[] = [
+    { title: '用户名', key: 'username' },
+    { title: '昵称', key: 'nickname' },
+    {
+      title: '角色',
+      key: 'role',
+      render(row: any) {
+        return h(NTag, { size: 'small', type: row.role === 'owner' ? 'success' : 'default' }, () => row.roleName)
+      }
+    },
+    { title: '加入时间', key: 'joinTime' }
+  ]
+
+  // 只有管理员才显示操作列
+  if (isAdmin.value) {
+    columns.push({
+      title: '操作',
+      key: 'actions',
+      render(row: any) {
+        if (row.role === 'owner') return null
+        return h(NButton, { size: 'small', type: 'error', onClick: () => handleRemoveMember(row) }, () => '移除')
+      }
+    })
   }
-]
+
+  return columns
+})
 
 function getStatusType(status: number) {
   const types: Record<number, any> = { 0: 'default', 1: 'warning', 2: 'success', 3: 'info' }
@@ -154,9 +182,22 @@ async function loadMembers() {
   }
 }
 
+async function loadUsers() {
+  try {
+    const res = await getUserList()
+    users.value = res.data || []
+    userOptions.value = users.value.map((u: any) => ({ 
+      label: `${u.nickname || u.username} (${u.username})`, 
+      value: u.id 
+    }))
+  } catch (error) {
+    console.error('加载用户列表失败', error)
+  }
+}
+
 async function handleAddMember() {
   if (!newMemberUserId.value) {
-    message.warning('请输入用户ID')
+    message.warning('请选择用户')
     return
   }
   try {
@@ -191,6 +232,7 @@ function handleRemoveMember(row: any) {
 onMounted(() => {
   loadProject()
   loadMembers()
+  loadUsers()
 })
 </script>
 

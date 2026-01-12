@@ -103,7 +103,7 @@ CREATE TABLE `sys_permission`  (
   `update_by` bigint NULL DEFAULT NULL COMMENT '更新人',
   `deleted` tinyint NULL DEFAULT 0 COMMENT '逻辑删除',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 14 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '权限/菜单表' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 17 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '权限/菜单表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of sys_permission
@@ -111,16 +111,19 @@ CREATE TABLE `sys_permission`  (
 INSERT INTO `sys_permission` VALUES (1, 0, '仪表盘', 1, NULL, '/dashboard', 'dashboard/index', 'DashboardOutlined', 1, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
 INSERT INTO `sys_permission` VALUES (2, 0, '项目管理', 1, NULL, '/project', NULL, 'ProjectOutlined', 2, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
 INSERT INTO `sys_permission` VALUES (3, 0, '任务管理', 1, NULL, '/task', NULL, 'UnorderedListOutlined', 3, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (4, 0, '成员管理', 1, NULL, '/member', 'member/index', 'TeamOutlined', 4, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (5, 0, '数据统计', 1, NULL, '/statistics', 'statistics/index', 'BarChartOutlined', 5, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (6, 0, '系统管理', 1, NULL, '/system', NULL, 'SettingOutlined', 6, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (7, 2, '项目列表', 2, 'project:list', '/project/list', 'project/list', NULL, 1, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (8, 2, '项目详情', 2, 'project:detail', '/project/detail/:id', 'project/detail', NULL, 2, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (9, 3, '任务列表', 2, 'task:list', '/task/list', 'task/list', NULL, 1, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (10, 3, '任务看板', 2, 'task:board', '/task/board', 'task/board', NULL, 2, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (11, 6, '用户管理', 2, 'system:user', '/system/user', 'system/user', NULL, 1, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (12, 6, '角色管理', 2, 'system:role', '/system/role', 'system/role', NULL, 2, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
-INSERT INTO `sys_permission` VALUES (13, 6, '菜单管理', 2, 'system:menu', '/system/menu', 'system/menu', NULL, 3, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (4, 0, '数据统计', 1, NULL, '/statistics', NULL, 'BarChartOutlined', 4, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (5, 0, '系统管理', 1, NULL, '/system', NULL, 'SettingsOutline', 5, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (6, 2, '项目列表', 2, 'project:list', '/project/list', 'project/list', NULL, 1, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (7, 2, '项目详情', 2, 'project:detail', '/project/detail/:id', 'project/detail', NULL, 2, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (8, 3, '任务列表', 2, 'task:list', '/task/list', 'task/list', NULL, 1, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (9, 3, '任务看板', 2, 'task:board', '/task/board', 'task/board', NULL, 2, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (10, 3, '我的看板', 2, 'task:myboard', '/my-board', 'myBoard/index', NULL, 3, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (11, 4, '项目统计', 2, 'statistics:project', '/statistics', 'statistics/index', NULL, 1, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (12, 4, '工时统计', 2, 'statistics:workhours', '/work-hours', 'workHours/index', NULL, 2, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (13, 4, '财务统计', 2, 'statistics:finance', '/finance', 'finance/index', NULL, 3, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (14, 5, '用户管理', 2, 'system:user', '/system/user', 'system/user', NULL, 1, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (15, 5, '角色管理', 2, 'system:role', '/system/role', 'system/role', NULL, 2, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
+INSERT INTO `sys_permission` VALUES (16, 5, '菜单管理', 2, 'system:menu', '/system/menu', 'system/menu', NULL, 3, 1, 1, '2026-01-09 22:30:26', '2026-01-09 22:30:26', NULL, NULL, 0);
 
 -- ----------------------------
 -- Table structure for sys_role
@@ -160,7 +163,7 @@ CREATE TABLE `sys_role_permission`  (
   PRIMARY KEY (`id`) USING BTREE,
   INDEX `idx_role_id`(`role_id` ASC) USING BTREE,
   INDEX `idx_permission_id`(`permission_id` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 16 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '角色权限关联表' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 17 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '角色权限关联表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Records of sys_role_permission
@@ -178,6 +181,9 @@ INSERT INTO `sys_role_permission` VALUES (10, 1, 10);
 INSERT INTO `sys_role_permission` VALUES (11, 1, 11);
 INSERT INTO `sys_role_permission` VALUES (12, 1, 12);
 INSERT INTO `sys_role_permission` VALUES (13, 1, 13);
+INSERT INTO `sys_role_permission` VALUES (14, 1, 14);
+INSERT INTO `sys_role_permission` VALUES (15, 1, 15);
+INSERT INTO `sys_role_permission` VALUES (16, 1, 16);
 
 -- ----------------------------
 -- Table structure for sys_user

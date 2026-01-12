@@ -22,6 +22,7 @@
         :data="tasks"
         :pagination="pagination"
         :loading="loading"
+        :scroll-x="1200"
         @update:page="handlePageChange"
       />
     </n-card>
@@ -166,6 +167,7 @@ const columns = [
     title: '操作',
     key: 'actions',
     width: 200,
+    fixed: 'right',
     render(row: any) {
       return h(NSpace, {}, () => [
         h(NButton, { size: 'small', onClick: () => handleStatusChange(row, 2) }, () => '完成'),

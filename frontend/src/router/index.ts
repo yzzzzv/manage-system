@@ -20,25 +20,25 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '仪表盘' }
       },
       {
-        path: 'project',
+        path: 'project/list',
         name: 'ProjectList',
         component: () => import('@/views/project/list.vue'),
         meta: { title: '项目列表' }
       },
       {
-        path: 'project/:id',
+        path: 'project/detail/:id',
         name: 'ProjectDetail',
         component: () => import('@/views/project/detail.vue'),
         meta: { title: '项目详情' }
       },
       {
-        path: 'task',
+        path: 'task/list',
         name: 'TaskList',
         component: () => import('@/views/task/list.vue'),
         meta: { title: '任务列表' }
       },
       {
-        path: 'task/board/:projectId',
+        path: 'task/board',
         name: 'TaskBoard',
         component: () => import('@/views/task/board.vue'),
         meta: { title: '任务看板' }
