@@ -79,14 +79,15 @@ CREATE TABLE `project_member`  (
 -- ----------------------------
 -- Records of project_member
 -- ----------------------------
-INSERT INTO `project_member` VALUES (2, 2, 1, 'owner', '2026-01-09 23:06:57');
-INSERT INTO `project_member` VALUES (3, 3, 1, 'owner', '2026-01-09 23:08:27');
-INSERT INTO `project_member` VALUES (4, 4, 1, 'owner', '2026-01-09 23:09:34');
-INSERT INTO `project_member` VALUES (5, 5, 1, 'owner', '2026-01-09 23:10:12');
-INSERT INTO `project_member` VALUES (6, 6, 1, 'owner', '2026-01-09 23:10:45');
-INSERT INTO `project_member` VALUES (7, 7, 1, 'owner', '2026-01-10 20:29:14');
-INSERT INTO `project_member` VALUES (8, 7, 2, 'member', '2026-01-12 13:23:36');
-INSERT INTO `project_member` VALUES (9, 6, 2, 'member', '2026-01-12 13:26:14');
+INSERT INTO `project_member` (`id`, `project_id`, `user_id`, `role`, `join_time`) VALUES
+                                                                                      (2, 2, 1, 'owner', '2026-01-09 23:06:57'),
+                                                                                      (3, 3, 1, 'owner', '2026-01-09 23:08:27'),
+                                                                                      (4, 4, 1, 'owner', '2026-01-09 23:09:34'),
+                                                                                      (5, 5, 1, 'owner', '2026-01-09 23:10:12'),
+                                                                                      (6, 6, 1, 'owner', '2026-01-09 23:10:45'),
+                                                                                      (7, 7, 1, 'owner', '2026-01-10 20:29:14'),
+                                                                                      (8, 7, 2, 'member', '2026-01-12 13:23:36'),
+                                                                                      (9, 6, 2, 'member', '2026-01-12 13:26:14');
 
 -- ----------------------------
 -- Table structure for sys_permission

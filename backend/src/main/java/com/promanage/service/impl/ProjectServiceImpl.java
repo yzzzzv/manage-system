@@ -20,6 +20,9 @@ import com.promanage.mapper.SysUserMapper;
 import com.promanage.mapper.TaskMapper;
 import com.promanage.service.ProjectService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -42,6 +45,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     private final ProjectMemberMapper memberMapper;
     private final SysUserMapper userMapper;
     private final TaskMapper taskMapper;
+    private final RedisTemplate<String, Object> redisTemplate;
 
     private static final Map<Integer, String> STATUS_MAP = Map.of(
             0, "未开始", 1, "进行中", 2, "已完成", 3, "已归档"
@@ -112,6 +116,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     }
 
     @Override
+    @Cacheable(value = "project", key = "#id", unless = "#result == null")
     public ProjectVO getDetail(Long id) {
         Project project = this.getById(id);
         if (project == null) {
@@ -121,23 +126,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void createProject(Project project) {
-        Long userId = StpUtil.getLoginIdAsLong();
-        project.setOwnerId(userId);
-        project.setProgress(0);
-        this.save(project);
-        
-        // 添加创建者为项目成员
-        ProjectMember member = new ProjectMember();
-        member.setProjectId(project.getId());
-        member.setUserId(userId);
-        member.setRole("owner");
-        member.setJoinTime(LocalDateTime.now());
-        memberMapper.insert(member);
-    }
-
-    @Override
+    @CacheEvict(value = "project", key = "#id")
     public void updateProject(Project project) {
         Project exist = this.getById(project.getId());
         if (exist == null) {
@@ -147,6 +136,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     }
 
     @Override
+    @CacheEvict(value = "project", key = "#id")
     @Transactional(rollbackFor = Exception.class)
     public void deleteProject(Long id) {
         Project exist = this.getById(id);
@@ -168,9 +158,15 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
 
     @Override
     public List<ProjectVO> getMyProjects() {
+        String cacheKey = "myProjects:" + StpUtil.getLoginIdAsLong();
+        List<ProjectVO> cached = (List<ProjectVO>) redisTemplate.opsForValue().get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        
         Long userId = StpUtil.getLoginIdAsLong();
         
-        // 查询用户参与的项目ID
+        // 查询用户参与的项目 ID
         List<ProjectMember> members = memberMapper.selectList(
                 new LambdaQueryWrapper<ProjectMember>()
                         .eq(ProjectMember::getUserId, userId));
@@ -188,12 +184,18 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
                 .orderByDesc(Project::getCreateTime)
                 .list();
         
-        return projects.stream()
+        List<ProjectVO> voList = projects.stream()
                 .map(this::convertToVO)
                 .collect(Collectors.toList());
+        
+        // 缓存 10 分钟
+        redisTemplate.opsForValue().set(cacheKey, voList, 10, java.util.concurrent.TimeUnit.MINUTES);
+        
+        return voList;
     }
 
     @Override
+    @CacheEvict(value = "project", key = "#projectId")
     public void addMember(Long projectId, Long userId, String role) {
         // 检查项目是否存在
         Project project = this.getById(projectId);
@@ -226,6 +228,7 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
     }
 
     @Override
+    @CacheEvict(value = "project", key = "#projectId")
     public void removeMember(Long projectId, Long userId) {
         // 不能移除负责人
         Project project = this.getById(projectId);
@@ -236,6 +239,57 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         memberMapper.delete(new LambdaQueryWrapper<ProjectMember>()
                 .eq(ProjectMember::getProjectId, projectId)
                 .eq(ProjectMember::getUserId, userId));
+    }
+
+    @Override
+    @CacheEvict(value = "project", key = "#projectId")
+    public void updateMember(Long projectId, Long userId, ProjectMember member) {
+        // 查找项目成员
+        ProjectMember existMember = memberMapper.selectOne(
+                new LambdaQueryWrapper<ProjectMember>()
+                        .eq(ProjectMember::getProjectId, projectId)
+                        .eq(ProjectMember::getUserId, userId));
+        
+        if (existMember == null) {
+            throw new BusinessException("项目成员不存在");
+        }
+        
+        // 更新提成信息
+        if (member.getCommissionRate() != null) {
+            existMember.setCommissionRate(member.getCommissionRate());
+        }
+        if (member.getCommissionAmount() != null) {
+            existMember.setCommissionAmount(member.getCommissionAmount());
+        }
+        if (member.getPaymentStatus() != null) {
+            existMember.setPaymentStatus(member.getPaymentStatus());
+            if (member.getPaymentStatus() == 1) {
+                existMember.setPaymentTime(LocalDateTime.now());
+            }
+        }
+        if (member.getPaymentRemark() != null) {
+            existMember.setPaymentRemark(member.getPaymentRemark());
+        }
+        
+        memberMapper.updateById(existMember);
+    }
+
+    @Override
+    @CacheEvict(value = {"project", "myProjects"}, allEntries = true)
+    @Transactional(rollbackFor = Exception.class)
+    public void createProject(Project project) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        project.setOwnerId(userId);
+        project.setProgress(0);
+        this.save(project);
+        
+        // 添加创建者为项目成员
+        ProjectMember member = new ProjectMember();
+        member.setProjectId(project.getId());
+        member.setUserId(userId);
+        member.setRole("owner");
+        member.setJoinTime(LocalDateTime.now());
+        memberMapper.insert(member);
     }
 
     @Override
@@ -280,38 +334,6 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
             
             return vo;
         }).collect(Collectors.toList());
-    }
-
-    @Override
-    public void updateMember(Long projectId, Long userId, ProjectMember member) {
-        // 查找项目成员
-        ProjectMember existMember = memberMapper.selectOne(
-                new LambdaQueryWrapper<ProjectMember>()
-                        .eq(ProjectMember::getProjectId, projectId)
-                        .eq(ProjectMember::getUserId, userId));
-        
-        if (existMember == null) {
-            throw new BusinessException("项目成员不存在");
-        }
-        
-        // 更新提成信息
-        if (member.getCommissionRate() != null) {
-            existMember.setCommissionRate(member.getCommissionRate());
-        }
-        if (member.getCommissionAmount() != null) {
-            existMember.setCommissionAmount(member.getCommissionAmount());
-        }
-        if (member.getPaymentStatus() != null) {
-            existMember.setPaymentStatus(member.getPaymentStatus());
-            if (member.getPaymentStatus() == 1) {
-                existMember.setPaymentTime(LocalDateTime.now());
-            }
-        }
-        if (member.getPaymentRemark() != null) {
-            existMember.setPaymentRemark(member.getPaymentRemark());
-        }
-        
-        memberMapper.updateById(existMember);
     }
 
     private ProjectVO convertToVO(Project project) {
