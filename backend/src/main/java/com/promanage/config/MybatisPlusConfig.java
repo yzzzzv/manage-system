@@ -12,18 +12,24 @@ import org.springframework.context.annotation.Configuration;
 import java.time.LocalDateTime;
 
 /**
- * MyBatis-Plus配置
+ * MyBatis-Plus 配置
  */
 @Configuration
 public class MybatisPlusConfig implements MetaObjectHandler {
 
     /**
-     * 分页插件
+     * 分页插件和慢 SQL 拦截器
      */
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+        
+        // 分页插件
         interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
+        
+        // TODO: 慢 SQL 拦截器需要在 MybatisInterceptorConfig 中单独配置
+        // 因为 SlowSqlInterceptor 是 @Component，会自动被 Spring 扫描到
+        
         return interceptor;
     }
 

@@ -75,12 +75,13 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
         
         // 非管理员只能查看自己作为成员的项目
         if (!isAdmin) {
+            // 优化：先查项目 ID（覆盖索引），再查详情
             List<ProjectMember> members = memberMapper.selectList(
                     new LambdaQueryWrapper<ProjectMember>()
-                            .eq(ProjectMember::getUserId, userId));
+                            .eq(ProjectMember::getUserId, userId)
+                            .select(ProjectMember::getProjectId));
             
             if (members.isEmpty()) {
-                // 用户不是任何项目的成员，返回空列表
                 return PageResult.of(page.getCurrent(), page.getSize(), 0L, new ArrayList<>());
             }
             
@@ -104,6 +105,38 @@ public class ProjectServiceImpl extends ServiceImpl<ProjectMapper, Project> impl
             wrapper.le(Project::getCreateTime, endDate.atTime(23, 59, 59));
         }
         
+        // 深分页优化：超过 100 页使用延迟关联
+        if (query.getCurrent() > 100) {
+            // 第一步：只查 ID（利用覆盖索引）
+            wrapper.select(Project::getId);
+            wrapper.orderByDesc(Project::getCreateTime);
+            
+            Page<Project> tempPage = this.page(new Page<>(query.getCurrent(), query.getSize()), wrapper);
+            
+            if (tempPage.getRecords().isEmpty()) {
+                return PageResult.of(tempPage.getCurrent(), tempPage.getSize(), tempPage.getTotal(), new ArrayList<>());
+            }
+            
+            // 提取 ID 列表
+            List<Long> projectIds = tempPage.getRecords().stream()
+                    .map(Project::getId)
+                    .collect(Collectors.toList());
+            
+            // 第二步：用 ID 反查完整数据
+            wrapper = new LambdaQueryWrapper<>();
+            wrapper.in(Project::getId, projectIds);
+            wrapper.orderByDesc(Project::getCreateTime);
+            
+            Page<Project> result = this.page(new Page<>(1, projectIds.size()), wrapper);
+            
+            List<ProjectVO> voList = result.getRecords().stream()
+                    .map(this::convertToVO)
+                    .collect(Collectors.toList());
+            
+            return PageResult.of(tempPage.getCurrent(), tempPage.getSize(), tempPage.getTotal(), voList);
+        }
+        
+        // 普通分页：直接查询
         wrapper.orderByDesc(Project::getCreateTime);
         
         Page<Project> result = this.page(page, wrapper);
