@@ -65,8 +65,20 @@ mybatis-plus:
 # 日志配置
 logging:
   level:
-    com.promanage.mapper: DEBUG  # 显示 SQL 执行
-    com.promanage: DEBUG         # 显示业务逻辑
+    com.promanage.mapper: DEBUG
+    com.promanage: DEBUG
+
+# RabbitMQ 配置
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 10
+
 # Sa-Token配置
 sa-token:
   token-name: Authorization

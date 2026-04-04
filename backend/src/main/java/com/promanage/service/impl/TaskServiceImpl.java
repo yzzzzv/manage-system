@@ -10,6 +10,7 @@ import com.promanage.common.PageResult;
 import com.promanage.dto.TaskCommentVO;
 import com.promanage.dto.TaskVO;
 import com.promanage.entity.Project;
+import com.promanage.entity.SysNotice;
 import com.promanage.entity.SysUser;
 import com.promanage.entity.Task;
 import com.promanage.entity.TaskComment;
@@ -18,9 +19,11 @@ import com.promanage.mapper.ProjectMapper;
 import com.promanage.mapper.SysUserMapper;
 import com.promanage.mapper.TaskCommentMapper;
 import com.promanage.mapper.TaskMapper;
+import com.promanage.service.SysNoticeService;
 import com.promanage.service.SysRoleService;
 import com.promanage.service.TaskService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +32,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * 任务Service实现
+ * 任务 Service 实现
  */
 @Service
 @RequiredArgsConstructor
@@ -39,6 +42,8 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements Ta
     private final SysUserMapper userMapper;
     private final TaskCommentMapper commentMapper;
     private final SysRoleService roleService;
+    private final RabbitTemplate rabbitTemplate;
+    private final SysNoticeService sysNoticeService;
 
     private static final Map<Integer, String> STATUS_MAP = Map.of(
             0, "待处理", 1, "进行中", 2, "已完成", 3, "已延期"
@@ -112,7 +117,22 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements Ta
             task.setParentId(0L);
         }
         
+        Long currentUserId = StpUtil.getLoginIdAsLong();
+        task.setCreatorId(currentUserId);
         this.save(task);
+        
+        // 创建通知给负责人
+        if (task.getAssigneeId() != null && !task.getAssigneeId().equals(currentUserId)) {
+            SysNotice notice = new SysNotice();
+            notice.setSenderId(currentUserId);
+            notice.setReceiverId(task.getAssigneeId());
+            notice.setType(1);
+            notice.setTitle("新任务通知");
+            notice.setContent("您被分配了一个新任务：" + task.getTitle());
+            notice.setRelatedId(task.getId());
+            notice.setCreateTime(LocalDateTime.now());
+            sysNoticeService.save(notice);
+        }
         
         // 更新项目进度
         updateProjectProgress(task.getProjectId());
@@ -161,8 +181,42 @@ public class TaskServiceImpl extends ServiceImpl<TaskMapper, Task> implements Ta
             throw new BusinessException("任务不存在");
         }
         
+        Integer oldStatus = task.getStatus();
         task.setStatus(status);
         this.updateById(task);
+        
+        // 获取当前用户 ID
+        Long currentUserId = StpUtil.getLoginIdAsLong();
+        
+        // 通知负责人（如果操作者不是负责人）
+        if (!task.getAssigneeId().equals(currentUserId)) {
+            SysNotice notice = new SysNotice();
+            notice.setSenderId(currentUserId);
+            notice.setReceiverId(task.getAssigneeId());
+            notice.setType(1);
+            notice.setTitle("任务状态变更");
+            notice.setContent("任务 " + task.getTitle() + " 的状态已从 " +
+                STATUS_MAP.get(oldStatus) + " 变更为 " + STATUS_MAP.get(status));
+            notice.setRelatedId(task.getId());
+            notice.setCreateTime(LocalDateTime.now());
+            sysNoticeService.save(notice);
+        }
+        
+        // 通知项目负责人（如果负责人操作且状态变为已完成）
+        if (status == 2 && task.getAssigneeId().equals(currentUserId)) {
+            Project project = projectMapper.selectById(task.getProjectId());
+            if (project != null && project.getOwnerId() != null && !project.getOwnerId().equals(currentUserId)) {
+                SysNotice notice = new SysNotice();
+                notice.setSenderId(currentUserId);
+                notice.setReceiverId(project.getOwnerId());
+                notice.setType(4);
+                notice.setTitle("任务已完成");
+                notice.setContent("任务 " + task.getTitle() + " 已被标记为已完成");
+                notice.setRelatedId(task.getId());
+                notice.setCreateTime(LocalDateTime.now());
+                sysNoticeService.save(notice);
+            }
+        }
         
         // 更新项目进度
         updateProjectProgress(task.getProjectId());
