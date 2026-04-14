@@ -54,7 +54,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         if (!BCrypt.checkpw(request.getPassword(), user.getPassword())) {
             throw new BusinessException("用户名或密码错误");
         }
-
+//123132
         // 检查状态
         if (user.getStatus() != 1) {
             throw new BusinessException("账号已被禁用");
