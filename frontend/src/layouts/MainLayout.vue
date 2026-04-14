@@ -35,6 +35,9 @@
           </n-breadcrumb>
         </div>
         <div class="header-right">
+          <n-badge :value="unreadCount" :hidden="unreadCount === 0" style="margin-right: 16px; cursor: pointer;" @click="showNoticeModal = true">
+            <n-icon size="20" color="#666"><NotificationsOutline /></n-icon>
+          </n-badge>
           <n-dropdown :options="userOptions" @select="handleUserSelect">
             <div class="user-info">
               <n-avatar round size="small">
@@ -68,6 +71,51 @@
         <n-button type="primary" :loading="passwordLoading" @click="handleChangePassword">确定</n-button>
       </template>
     </n-modal>
+
+    <!-- 消息通知弹窗 -->
+    <n-modal v-model:show="showNoticeModal" preset="dialog" title="消息通知" style="width: 600px;" :close-on-esc="false">
+      <div class="notice-modal">
+        <div class="notice-header">
+          <n-tabs v-model:value="noticeTab" type="line" animated>
+            <n-tab-pane name="all" tab="全部消息" />
+            <n-tab-pane name="unread" tab="未读消息" />
+            <n-tab-pane name="read" tab="已读消息" />
+          </n-tabs>
+          <n-button text type="primary" @click="handleMarkAllAsRead" :disabled="unreadCount === 0">
+            全部已读
+          </n-button>
+        </div>
+        <n-spin :show="noticeLoading">
+          <div class="notice-list">
+            <n-empty v-if="notices.length === 0" description="暂无消息" />
+            <div v-else class="notice-items">
+              <div
+                v-for="notice in notices"
+                :key="notice.id"
+                class="notice-item"
+                :class="{ 'is-unread': notice.isRead === 0 }"
+                @click="handleMarkAsRead(notice.id)"
+              >
+                <div class="notice-title">
+                  <n-tag :type="getNoticeType(notice.type)" size="small">
+                    {{ getNoticeTypeName(notice.type) }}
+                  </n-tag>
+                  <span class="notice-text">{{ notice.title }}</span>
+                </div>
+                <div class="notice-content">{{ notice.content }}</div>
+                <div class="notice-meta">
+                  <span class="notice-time">{{ formatTime(notice.createTime) }}</span>
+                  <n-tag v-if="notice.isRead === 0" type="success" size="small">未读</n-tag>
+                </div>
+              </div>
+            </div>
+          </div>
+        </n-spin>
+      </div>
+      <template #action>
+        <n-button @click="showNoticeModal = false">关闭</n-button>
+      </template>
+    </n-modal>
   </n-layout>
 </template>
 
@@ -90,9 +138,11 @@ import {
   RocketOutline,
   KeyOutline,
   GridOutline,
-  TimeOutline
+  TimeOutline,
+  NotificationsOutline
 } from '@vicons/ionicons5'
 import { useUserStore } from '@/stores/user'
+import { getUnreadCount, getNotices, markAsRead, markAllAsRead } from '@/api/notice'
 
 const router = useRouter()
 const route = useRoute()
@@ -104,6 +154,11 @@ const appConfig = ref({ name: '', shortName: '', version: '' })
 const showPasswordModal = ref(false)
 const passwordForm = ref({ oldPassword: '', newPassword: '', confirmPassword: '' })
 const passwordLoading = ref(false)
+const showNoticeModal = ref(false)
+const noticeTab = ref('all')
+const unreadCount = ref(0)
+const notices = ref<any[]>([])
+const noticeLoading = ref(false)
 
 function renderIcon(icon: any) {
   return () => h(NIcon, null, { default: () => h(icon) })
@@ -259,11 +314,111 @@ async function loadAppConfig() {
   }
 }
 
+async function loadUnreadCount() {
+  try {
+    const res = await getUnreadCount()
+    unreadCount.value = res.data?.count || 0
+  } catch (error) {
+    console.error('加载未读消息数量失败', error)
+  }
+}
+
+async function loadNotices() {
+  try {
+    noticeLoading.value = true
+    const params: any = {}
+    if (noticeTab.value === 'unread') {
+      params.isRead = 0
+    } else if (noticeTab.value === 'read') {
+      params.isRead = 1
+    }
+    const res = await getNotices(params)
+    notices.value = res.data || []
+  } catch (error) {
+    console.error('加载消息列表失败', error)
+  } finally {
+    noticeLoading.value = false
+  }
+}
+
+async function handleMarkAsRead(id: number) {
+  try {
+    await markAsRead(id)
+    await Promise.all([loadUnreadCount(), loadNotices()])
+  } catch (error) {
+    console.error('标记已读失败', error)
+  }
+}
+
+async function handleMarkAllAsRead() {
+  try {
+    await markAllAsRead()
+    await Promise.all([loadUnreadCount(), loadNotices()])
+  } catch (error) {
+    console.error('全部标记已读失败', error)
+  }
+}
+
+function getNoticeType(type: number) {
+  const typeMap: Record<number, any> = {
+    1: 'info',
+    2: 'warning',
+    3: 'error',
+    4: 'success'
+  }
+  return typeMap[type] || 'default'
+}
+
+function getNoticeTypeName(type: number) {
+  const nameMap: Record<number, string> = {
+    1: '通知',
+    2: '警告',
+    3: '错误',
+    4: '成功'
+  }
+  return nameMap[type] || '消息'
+}
+
+function formatTime(time: string) {
+  if (!time) return ''
+  const date = new Date(time)
+  const now = new Date()
+  const diff = now.getTime() - date.getTime()
+  const minute = 60 * 1000
+  const hour = 60 * minute
+  const day = 24 * hour
+
+  if (diff < minute) {
+    return '刚刚'
+  } else if (diff < hour) {
+    return `${Math.floor(diff / minute)}分钟前`
+  } else if (diff < day) {
+    return `${Math.floor(diff / hour)}小时前`
+  } else if (diff < 7 * day) {
+    return `${Math.floor(diff / day)}天前`
+  } else {
+    return date.toLocaleDateString('zh-CN')
+  }
+}
+
+watch(noticeTab, () => {
+  loadNotices()
+})
+
+watch(showNoticeModal, (val) => {
+  if (val) {
+    loadNotices()
+  }
+})
+
 onMounted(async () => {
   loadAppConfig()
+  loadUnreadCount()
   if (!userStore.userInfo) {
     await userStore.fetchUserInfo()
   }
+  // 每 30 秒刷新一次未读消息数
+  setInterval(loadUnreadCount, 30000)
 })
 </script>
 
@@ -325,5 +480,75 @@ onMounted(async () => {
   background: #f5f7fa;
   overflow: hidden;
   height: calc(100vh - 64px);
+}
+
+.notice-modal {
+  max-height: 500px;
+  display: flex;
+  flex-direction: column;
+}
+
+.notice-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.notice-list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.notice-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notice-item {
+  padding: 12px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.notice-item:hover {
+  background: #f5f7fa;
+  border-color: #2563eb;
+}
+
+.notice-item.is-unread {
+  background: #e6f4ff;
+  border-color: #2563eb;
+}
+
+.notice-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.notice-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+}
+
+.notice-content {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.notice-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #999;
 }
 </style>

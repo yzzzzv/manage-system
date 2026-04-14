@@ -13,12 +13,18 @@ spring:
   profiles:
     active: dev
 
+  # 缓存配置
+  cache:
+    type: redis
+    redis:
+      time-to-live: 1800000
+
   # 数据源配置
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/pro_manage?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
-    password: root
+    password: 0112yaomingyingv
 
   # Redis配置
   data:
@@ -41,7 +47,7 @@ spring:
     serialization:
       write-dates-as-timestamps: false
 
-# MyBatis-Plus配置
+# MyBatis-Plus 配置
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
   type-aliases-package: com.promanage.entity
@@ -53,7 +59,25 @@ mybatis-plus:
       logic-not-delete-value: 0
   configuration:
     map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 开启 SQL 执行时间日志
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# 日志配置
+logging:
+  level:
+    com.promanage.mapper: DEBUG
+    com.promanage: DEBUG
+
+# RabbitMQ 配置
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 10
 
 # Sa-Token配置
 sa-token:

@@ -52,9 +52,14 @@ public class Task extends BaseEntity {
     private Integer priority;
 
     /**
-     * 负责人ID
+     * 负责人 ID
      */
     private Long assigneeId;
+
+    /**
+     * 创建者 ID
+     */
+    private Long creatorId;
 
     /**
      * 开始时间

@@ -18,10 +18,14 @@ import com.promanage.service.SysPermissionService;
 import com.promanage.service.SysRoleService;
 import com.promanage.service.SysUserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.io.Serializable;
 import java.util.List;
 
 /**
@@ -197,7 +201,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
             user.setPassword(BCrypt.hashpw(user.getPassword()));
         }
 
-        this.updateById(user);
+        this.updateUserById(user);
 
         // 更新角色
         if (roleId != null) {
@@ -234,7 +238,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         SysUser user = new SysUser();
         user.setId(id);
         user.setStatus(status);
-        this.updateById(user);
+        this.updateUserById(user);
     }
 
     @Override
@@ -253,7 +257,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         
         // 更新密码
         user.setPassword(BCrypt.hashpw(request.getNewPassword()));
-        this.updateById(user);
+        this.updateUserById(user);
     }
 
     @Override
@@ -267,5 +271,21 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         users.forEach(u -> u.setPassword(null));
         
         return users;
+    }
+
+    @Cacheable(value = "user", key = "#userId", unless = "#result == null")
+    public SysUser getById(Long userId) {
+        return super.getById(userId);
+    }
+
+    @CachePut(value = "user", key = "#user.id")
+    public SysUser updateUserById(SysUser user) {
+        super.updateById(user);
+        return user;
+    }
+
+    @CacheEvict(value = "user", key = "#id")
+    public boolean removeById(Serializable id) {
+        return super.removeById(id);
     }
 }

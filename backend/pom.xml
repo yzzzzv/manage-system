@@ -89,6 +89,12 @@
             <version>${hutool.version}</version>
         </dependency>
 
+        <!-- RabbitMQ -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+
         <!-- Knife4j OpenAPI -->
         <dependency>
             <groupId>com.github.xiaoymin</groupId>

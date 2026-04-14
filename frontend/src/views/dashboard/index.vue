@@ -112,6 +112,36 @@
       </n-gi>
     </n-grid>
 
+    <!-- 消息通知卡片 -->
+    <n-card title="最新消息" class="mt-16">
+      <template #header-extra>
+        <n-button text type="primary" @click="showAllNotices">查看全部</n-button>
+      </template>
+      <n-spin :show="noticeLoading">
+        <n-empty v-if="notices.length === 0" description="暂无消息" />
+        <div v-else class="notice-list">
+          <div
+            v-for="notice in notices.slice(0, 5)"
+            :key="notice.id"
+            class="notice-item"
+            :class="{ 'is-unread': notice.isRead === 0 }"
+            @click="handleMarkAsRead(notice.id)"
+          >
+            <div class="notice-title">
+              <n-tag :type="getNoticeType(notice.type)" size="small">
+                {{ getNoticeTypeName(notice.type) }}
+              </n-tag>
+              <span class="notice-text">{{ notice.title }}</span>
+            </div>
+            <div class="notice-content">{{ notice.content }}</div>
+            <div class="notice-meta">
+              <span class="notice-time">{{ formatTime(notice.createTime) }}</span>
+              <n-tag v-if="notice.isRead === 0" type="success" size="small">未读</n-tag>
+            </div>
+          </div>
+        </div>
+      </n-spin>
+    </n-card>
 
     <n-grid :cols="2" :x-gap="16" :y-gap="16" class="mt-16">
       <n-gi>
@@ -139,6 +169,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, h, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { NTag } from 'naive-ui'
 import {
   FolderOutline,
@@ -152,11 +183,15 @@ import {
 import * as echarts from 'echarts'
 import { getDashboardData, getTaskStatus, getProjectStatus } from '@/api/statistics'
 import { getMyTasks } from '@/api/task'
+import { getNotices, markAsRead } from '@/api/notice'
 import { useUserStore } from '@/stores/user'
 
+const router = useRouter()
 const userStore = useUserStore()
 const dashboardData = ref<any>({})
 const myTasks = ref<any[]>([])
+const notices = ref<any[]>([])
+const noticeLoading = ref(false)
 const taskChartRef = ref<HTMLElement | null>(null)
 const projectChartRef = ref<HTMLElement | null>(null)
 
@@ -279,11 +314,83 @@ async function loadProjectChart() {
   }
 }
 
+async function loadNotices() {
+  try {
+    noticeLoading.value = true
+    const res = await getNotices({ isRead: 0 })
+    notices.value = res.data || []
+  } catch (error) {
+    console.error('加载消息列表失败', error)
+  } finally {
+    noticeLoading.value = false
+  }
+}
+
+async function handleMarkAsRead(id: number) {
+  try {
+    await markAsRead(id)
+    await Promise.all([loadNotices()])
+  } catch (error) {
+    console.error('标记已读失败', error)
+  }
+}
+
+function showAllNotices() {
+  const event = new MouseEvent('click', {
+    bubbles: true,
+    cancelable: true
+  })
+  document.querySelector('.header-right .n-badge')?.dispatchEvent(event)
+}
+
+function getNoticeType(type: number) {
+  const typeMap: Record<number, any> = {
+    1: 'info',
+    2: 'warning',
+    3: 'error',
+    4: 'success'
+  }
+  return typeMap[type] || 'default'
+}
+
+function getNoticeTypeName(type: number) {
+  const nameMap: Record<number, string> = {
+    1: '通知',
+    2: '警告',
+    3: '错误',
+    4: '成功'
+  }
+  return nameMap[type] || '消息'
+}
+
+function formatTime(time: string) {
+  if (!time) return ''
+  const date = new Date(time)
+  const now = new Date()
+  const diff = now.getTime() - date.getTime()
+  const minute = 60 * 1000
+  const hour = 60 * minute
+  const day = 24 * hour
+
+  if (diff < minute) {
+    return '刚刚'
+  } else if (diff < hour) {
+    return `${Math.floor(diff / minute)}分钟前`
+  } else if (diff < day) {
+    return `${Math.floor(diff / hour)}小时前`
+  } else if (diff < 7 * day) {
+    return `${Math.floor(diff / day)}天前`
+  } else {
+    return date.toLocaleDateString('zh-CN')
+  }
+}
+
 onMounted(() => {
   loadDashboardData()
   loadMyTasks()
   loadTaskChart()
   loadProjectChart()
+  loadNotices()
 })
 </script>
 
@@ -343,5 +450,57 @@ onMounted(() => {
 .income-value {
   color: #333 !important;
   font-weight: 700 !important;
+}
+
+.notice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notice-item {
+  padding: 12px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.notice-item:hover {
+  background: #f5f7fa;
+  border-color: #2563eb;
+}
+
+.notice-item.is-unread {
+  background: #e6f4ff;
+  border-color: #2563eb;
+}
+
+.notice-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.notice-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+}
+
+.notice-content {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.notice-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #999;
 }
 </style>
